@@ -28,6 +28,15 @@ object AppLock {
     const val METHOD_PIN = "pin"
     val METHODS = listOf(METHOD_SYSTEM, METHOD_PIN)
 
+    /** Programme von Android, die Apps installieren und deinstallieren */
+    val INSTALLERS = setOf("com.android.packageinstaller", "com.google.android.packageinstaller")
+
+    /** Bis wann das Installations-Fenster zu unserem eigenen Update gehört */
+    @Volatile
+    var ownUpdateUntil = 0L
+
+    private fun ownUpdate() = SystemClock.elapsedRealtime() < ownUpdateUntil
+
     private const val MINUTE_MS = 60_000L
     private const val AUTH_TIMEOUT_MS = 120_000L
 
@@ -136,6 +145,8 @@ object AppLock {
         // Ohne Sperrmethode niemals sperren – sonst wäre man ausgesperrt
         if (!canAuthenticate(ctx)) return false
         if (pkg == ctx.packageName) return protectSelf(ctx) && !selfUnlocked
+        // Deinstallieren (und Installieren) geht nur nach dem Entsperren
+        if (pkg in INSTALLERS) return protectSelf(ctx) && !ownUpdate() && pkg !in unlocked
         if (pkg !in selected(ctx)) return false
         if (pkg in lockedNow(ctx)) return true
         if (whenMode(ctx) != WHEN_ALWAYS) return false
@@ -163,6 +174,10 @@ object AppLock {
     fun onLeave(ctx: Context, pkg: String) {
         if (pkg == ctx.packageName) {
             selfUnlocked = false
+            return
+        }
+        if (pkg in INSTALLERS) {
+            unlocked.remove(pkg)
             return
         }
         if (whenMode(ctx) != WHEN_ALWAYS || pkg !in unlocked) return
