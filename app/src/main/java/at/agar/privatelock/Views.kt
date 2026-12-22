@@ -3,138 +3,82 @@ package at.agar.privatelock
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.DashPathEffect
-import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.RadialGradient
 import android.graphics.RectF
-import android.graphics.Shader
-import android.graphics.Typeface
-import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
 import android.view.View
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 
-/**
- * Der große runde Glas-Knopf: leuchtet in der Akzentfarbe, wenn der Schutz aktiv ist.
- */
-class OrbView(ctx: Context) : View(ctx) {
+/** Große Karte auf der Startseite: Schutz ein- und ausschalten. Grün = aktiv. */
+class PowerCard(ctx: Context) : LinearLayout(ctx) {
     var isOn = false
         private set
     var onToggle: (() -> Unit)? = null
 
-    private var glow = 0f
-    private var glowAnim: ValueAnimator? = null
+    private var level = 0f
+    private var anim: ValueAnimator? = null
     private val evaluator = ArgbEvaluator()
-
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val shinePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val shadePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = ctx.dp(1).toFloat() * 1.5f
-    }
-    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Glass.TEXT
-        textAlign = Paint.Align.CENTER
-        textSize = 22f * ctx.resources.displayMetrics.scaledDensity
-        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-    }
-    private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xCCFFFFFF.toInt()
-        textAlign = Paint.Align.CENTER
-        textSize = 13f * ctx.resources.displayMetrics.scaledDensity
-    }
-    private val lockClosed: Drawable? = ctx.getDrawable(R.drawable.ic_lock_big)?.mutate()
-    private val lockOpen: Drawable? = ctx.getDrawable(R.drawable.ic_lock_open_big)?.mutate()
     private val txt = L.of(ctx)
+    private val disc = GradientDrawable().apply { shape = GradientDrawable.OVAL }
+    private val lock: ImageView
+    private val state: TextView
+    private val hint: TextView
 
     init {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        background = Style.round(ctx, 16, Style.CARD)
+        clipToOutline = true
+        foreground = Style.pressable()
+        setPadding(ctx.dp(16), ctx.dp(26), ctx.dp(16), ctx.dp(24))
+        lock = Style.icon(ctx, R.drawable.ic_lock_open_big, Style.SUB).apply {
+            background = disc
+            val p = ctx.dp(26)
+            setPadding(p, p, p, p)
+        }
+        addView(lock, LayoutParams(ctx.dp(96), ctx.dp(96)))
+        state = Style.label(ctx, "", 24f, Style.TEXT, Style.Weight.DISPLAY).apply { gravity = Gravity.CENTER }
+        addView(state, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = ctx.dp(16) })
+        hint = Style.label(ctx, "", 15f, Style.SUB).apply { gravity = Gravity.CENTER }
+        addView(hint, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = ctx.dp(5) })
         isClickable = true
         isFocusable = true
-        contentDescription = txt.orbDesc
         setOnClickListener { onToggle?.invoke() }
-        Glass.pressEffect(this, 0.94f)
+        paint()
     }
 
     fun show(on: Boolean, animate: Boolean) {
         isOn = on
+        lock.setImageResource(if (on) R.drawable.ic_lock_big else R.drawable.ic_lock_open_big)
+        state.text = if (on) txt.orbOn else txt.orbOff
+        hint.text = if (on) txt.orbHintOn else txt.orbHintOff
+        contentDescription = "${txt.orbDesc}. ${state.text}"
         val target = if (on) 1f else 0f
-        glowAnim?.cancel()
+        anim?.cancel()
         if (animate) {
-            glowAnim = ValueAnimator.ofFloat(glow, target).apply {
-                duration = 550
+            anim = ValueAnimator.ofFloat(level, target).apply {
+                duration = 260
                 interpolator = DecelerateInterpolator()
-                addUpdateListener { glow = it.animatedValue as Float; invalidate() }
+                addUpdateListener { level = it.animatedValue as Float; paint() }
                 start()
             }
-            scaleX = 0.93f
-            scaleY = 0.93f
-            animate().scaleX(1f).scaleY(1f).setDuration(520).setInterpolator(OvershootInterpolator(2.2f)).start()
         } else {
-            glow = target
-            invalidate()
+            level = target
+            paint()
         }
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val s = context.dp(260)
-        setMeasuredDimension(s, s)
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        val cx = w / 2f
-        val cy = h / 2f
-        val r = context.dp(105).toFloat()
-        shinePaint.shader = RadialGradient(
-            cx - r * 0.35f, cy - r * 0.55f, r * 1.1f,
-            intArrayOf(0x66FFFFFF, 0x0DFFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP
-        )
-        shadePaint.shader = LinearGradient(
-            0f, cy, 0f, cy + r,
-            0x00000000, 0x40000000, Shader.TileMode.CLAMP
-        )
-        rimPaint.shader = LinearGradient(
-            cx - r, cy - r, cx + r, cy + r,
-            intArrayOf(0xF2FFFFFF.toInt(), 0x40FFFFFF, 0x14FFFFFF, 0x33FFFFFF, 0xB3FFFFFF.toInt()),
-            floatArrayOf(0f, 0.2f, 0.5f, 0.8f, 1f), Shader.TileMode.CLAMP
-        )
-    }
-
-    override fun onDraw(c: Canvas) {
-        val cx = width / 2f
-        val cy = height / 2f
-        val r = context.dp(105).toFloat()
-
-        // Leuchten rundherum
-        if (glow > 0.01f) {
-            val outer = r * 1.24f
-            glowPaint.shader = RadialGradient(
-                cx, cy, outer,
-                intArrayOf(withAlpha(Glass.ACCENT, 0.6f * glow), withAlpha(Glass.ACCENT, 0.18f * glow), 0x00000000),
-                floatArrayOf(0.75f, 0.88f, 1f), Shader.TileMode.CLAMP
-            )
-            c.drawCircle(cx, cy, outer, glowPaint)
-        }
-
-        // Glaskörper
-        bodyPaint.color = evaluator.evaluate(glow, 0x14FFFFFF, withAlpha(Glass.ACCENT, 0.32f)) as Int
-        c.drawCircle(cx, cy, r, bodyPaint)
-        c.drawCircle(cx, cy, r, shinePaint)
-        c.drawCircle(cx, cy, r, shadePaint)
-        c.drawCircle(cx, cy, r - rimPaint.strokeWidth / 2, rimPaint)
-
-        // Schloss + Text
-        val icon = if (isOn) lockClosed else lockOpen
-        val s = context.dp(56)
-        val top = (cy - context.dp(58)).toInt()
-        icon?.setBounds((cx - s / 2).toInt(), top, (cx + s / 2).toInt(), top + s)
-        icon?.draw(c)
-        c.drawText(if (isOn) txt.orbOn else txt.orbOff, cx, cy + context.dp(30), labelPaint)
-        c.drawText(if (isOn) txt.orbHintOn else txt.orbHintOff, cx, cy + context.dp(54), hintPaint)
+    private fun paint() {
+        disc.setColor(evaluator.evaluate(level, Style.FILL, Style.GREEN) as Int)
+        lock.imageTintList = ColorStateList.valueOf(evaluator.evaluate(level, Style.SUB, Color.WHITE) as Int)
     }
 }
 
@@ -146,7 +90,7 @@ class SensorGraphView(ctx: Context) : View(ctx) {
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = ctx.dp(1).toFloat() * 1.5f
-        color = 0xCCFFFFFF.toInt()
+        color = Style.SUB
         pathEffect = DashPathEffect(floatArrayOf(ctx.dp(5).toFloat(), ctx.dp(4).toFloat()), 0f)
     }
     private val r = RectF()
@@ -164,7 +108,7 @@ class SensorGraphView(ctx: Context) : View(ctx) {
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(View.MeasureSpec.getSize(widthMeasureSpec), context.dp(60))
+        setMeasuredDimension(View.MeasureSpec.getSize(widthMeasureSpec), context.dp(56))
     }
 
     override fun onDraw(c: Canvas) {
@@ -173,16 +117,18 @@ class SensorGraphView(ctx: Context) : View(ctx) {
         val h = height.toFloat()
         val gap = context.dp(3).toFloat()
         val bw = (w - gap * (n - 1)) / n
-        val rad = context.dp(3).toFloat()
+        val rad = context.dp(2).toFloat()
         for (i in 0 until n) {
             val v = values[(head + i) % n]
-            val bh = (v / Detector.SCALE_MAX).coerceIn(0.04f, 1f) * h
-            bar.color = if (v >= threshold) Glass.ACCENT else 0x52FFFFFF
+            val bh = (v / Detector.SCALE_MAX).coerceIn(0.05f, 1f) * h
+            bar.color = if (v >= threshold) Style.BLUE else Style.TER
             val x = i * (bw + gap)
             r.set(x, h - bh, x + bw, h)
             c.drawRoundRect(r, rad, rad, bar)
         }
-        val ty = h - (threshold / Detector.SCALE_MAX).coerceIn(0f, 1f) * h
+        // Linie ganz im Bild halten, auch bei der höchsten Schwelle
+        val half = line.strokeWidth / 2
+        val ty = (h - (threshold / Detector.SCALE_MAX).coerceIn(0f, 1f) * h).coerceIn(half, h - half)
         c.drawLine(0f, ty, w, ty, line)
     }
 }

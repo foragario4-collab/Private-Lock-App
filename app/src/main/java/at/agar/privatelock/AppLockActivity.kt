@@ -1,21 +1,17 @@
 package at.agar.privatelock
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
-import android.graphics.drawable.InsetDrawable
 import android.os.Bundle
 import android.provider.Settings
-import android.text.InputType
-import android.view.Gravity
 import android.widget.FrameLayout
-import android.widget.LinearLayout
 
 /** Einstellungen der App-Sperre */
 class AppLockActivity : Activity() {
 
     private lateinit var t: Strings
     private lateinit var frame: FrameLayout
+    private var screen: Ui.Screen? = null
     private var first = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,64 +27,29 @@ class AppLockActivity : Activity() {
     }
 
     private fun build() {
-        val s = Ui.screen(this)
+        val scrolled = screen?.scroll?.scrollY ?: 0
+        val s = Ui.screen(this, t.secAppLock, onBack = { finish() })
+        screen = s
         frame = s.frame
         val root = s.root
-
-        root.addView(Ui.backButton(this) { finish() }, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
-        root.addView(Glass.label(this, t.secAppLock, 32f, Glass.TEXT, bold = true).apply {
-            letterSpacing = -0.02f
-        }, Ui.lp(dp(14)))
 
         // Bedienungshilfe nötig?
         val acc = AppLockService.isEnabled(this)
         if (!acc) {
-            val warn = Ui.card(this, 2)
-            warn.addView(Ui.navRow(this, t.accTitle, t.accSub, t.allow, Glass.ORANGE) { askAccessibility() })
-            root.addView(warn, Ui.lp(dp(20)))
+            val warn = Ui.card(this)
+            warn.addView(Ui.navRow(this, t.accTitle, t.accSub, t.allow, Style.BLUE,
+                Style.tile(this, R.drawable.ic_alert, Style.ORANGE)) { askAccessibility() })
+            root.addView(warn, Ui.lp(dp(18)))
         }
-
-        // Status: alles, was für die Sperre nötig ist
-        root.addView(Ui.section(this, t.diagTitle), Ui.lp(dp(20)))
-        val diag = Ui.card(this, 2)
-        val ok = "✓"
-        val no = "✗"
-        val running = acc && AppLockService.instance != null
-        diag.addView(Ui.navRow(this, t.diagService, null, if (running) ok else no,
-            if (running) Glass.GREEN else Glass.ORANGE) { if (running) openAccessibility() else askAccessibility() })
-        diag.addView(Ui.separator(this))
-        val secure = AppLock.systemAvailable(this)
-        diag.addView(Ui.navRow(this, t.diagScreenLock, null, if (secure) ok else no,
-            if (secure) Glass.GREEN else Glass.ORANGE, onClick = null))
-        diag.addView(Ui.separator(this))
-        val bio = AppLock.biometricReady(this)
-        diag.addView(Ui.navRow(this, t.diagBiometric, null, when (bio) {
-            true -> ok
-            false -> no
-            null -> "?"
-        }, if (bio == true) Glass.GREEN else Glass.TEXT_SOFT, onClick = null))
-        diag.addView(Ui.separator(this))
-        diag.addView(Ui.navRow(this, t.methodTitle, null,
-            if (AppLock.usesPin(this)) t.methodPin else t.methodSystem, Glass.TEXT_SOFT, onClick = null))
-        AppLock.lastError?.let { err ->
-            diag.addView(Ui.separator(this))
-            diag.addView(Ui.navRow(this, "⚠️", err, null, onClick = null))
-        }
-        root.addView(diag, Ui.lp(dp(8)))
-        root.addView(Glass.button(this, t.testButton) {
-            LockSetup.ensure(this, onReady = { AppLock.showTest(this) })
-        }, Ui.lp(dp(12)))
 
         // Apps
         val n = AppLock.selected(this).size
-        val apps = Ui.card(this, 2)
+        val apps = Ui.card(this)
         apps.addView(Ui.navRow(this, t.chooseApps, String.format(t.appsCount, n.toString()), null) {
             startActivity(Intent(this, AppPickerActivity::class.java))
         })
-        root.addView(apps, Ui.lp(dp(20)))
-        root.addView(Glass.button(this, "🔒  " + t.lockAllNow, primary = true) {
+        root.addView(apps, Ui.lp(dp(18)))
+        root.addView(Style.button(this, t.lockAllNow, primary = true) {
             LockSetup.ensure(this, onReady = {
                 AppLock.lockAll(this)
                 AppLock.selfUnlocked = true // wir sind gerade hier drin
@@ -96,32 +57,41 @@ class AppLockActivity : Activity() {
                 build()
                 Ui.showBanner(frame, t.lockedAllMsg)
             })
-        }, Ui.lp(dp(14)))
+        }, Ui.lp(dp(12)))
+
+        // Status: alles, was für die Sperre nötig ist
+        val diag = Ui.card(this)
+        val running = acc && AppLockService.instance != null
+        diag.addView(Ui.checkRow(this, t.diagService, running) { if (running) openAccessibility() else askAccessibility() })
+        diag.addView(Ui.separator(this))
+        diag.addView(Ui.checkRow(this, t.diagScreenLock, AppLock.systemAvailable(this), null))
+        diag.addView(Ui.separator(this))
+        diag.addView(Ui.checkRow(this, t.diagBiometric, AppLock.biometricReady(this), null))
+        diag.addView(Ui.separator(this))
+        diag.addView(Ui.actionRow(this, t.testButton) {
+            LockSetup.ensure(this, onReady = { AppLock.showTest(this) })
+        })
+        Ui.addSection(root, t.diagTitle, diag)
+        AppLock.lastError?.let { err -> root.addView(Ui.footnote(this, err, Style.RED)) }
 
         // Wann
-        root.addView(Ui.section(this, t.whenTitle), Ui.lp(dp(26)))
-        val whenCard = Ui.card(this, 2)
-        whenCard.addView(Ui.segmentRow(
-            this, t.whenTitle, t.whenSub, listOf(t.whenAlways, t.whenTheft),
+        Ui.addSection(root, t.whenTitle, Segmented(
+            this, listOf(t.whenAlways, t.whenTheft),
             AppLock.WHENS.indexOf(AppLock.whenMode(this)).coerceAtLeast(0)
-        ) { i -> AppLock.setWhenMode(this, AppLock.WHENS[i]) })
-        whenCard.addView(Ui.separator(this))
-        whenCard.addView(Ui.segmentRow(
-            this, t.relockTitle, t.relockSub, listOf(t.delayNow, t.relockMinute, t.relockScreen),
+        ) { i -> AppLock.setWhenMode(this, AppLock.WHENS[i]) }, t.whenSub)
+        Ui.addSection(root, t.relockTitle, Segmented(
+            this, listOf(t.delayNow, t.relockMinute, t.relockScreen),
             AppLock.RELOCKS.indexOf(AppLock.relock(this)).coerceAtLeast(0)
-        ) { i -> AppLock.setRelock(this, AppLock.RELOCKS[i]) })
-        whenCard.addView(Ui.separator(this))
-        whenCard.addView(Ui.switchRow(this, t.theftAppsTitle, t.theftAppsSub, Prefs.on(this, Flag.APPLOCK_THEFT)) { on ->
+        ) { i -> AppLock.setRelock(this, AppLock.RELOCKS[i]) }, t.relockSub)
+        val theft = Ui.card(this)
+        theft.addView(Ui.switchRow(this, t.theftAppsTitle, t.theftAppsSub, Prefs.on(this, Flag.APPLOCK_THEFT)) { on ->
             Prefs.set(this, Flag.APPLOCK_THEFT, on)
         }.view)
-        root.addView(whenCard, Ui.lp(dp(8)))
+        Ui.addSection(root, null, theft)
 
         // Entsperren
-        root.addView(Ui.section(this, t.methodTitle), Ui.lp(dp(26)))
-        val method = Ui.card(this, 2)
-        method.addView(Ui.segmentRow(
-            this, t.methodTitle, if (!AppLock.systemAvailable(this)) t.noSecureLock else null,
-            listOf(t.methodSystem, t.methodPin),
+        Ui.addSection(root, t.methodTitle, Segmented(
+            this, listOf(t.methodSystem, t.methodPin),
             AppLock.METHODS.indexOf(AppLock.method(this)).coerceAtLeast(0)
         ) { i ->
             val m = AppLock.METHODS[i]
@@ -136,12 +106,10 @@ class AppLockActivity : Activity() {
                     build()
                 })
             }
-        })
-        method.addView(Ui.separator(this))
-        val hasPin = AppLock.hasPin(this)
+        }, if (!AppLock.systemAvailable(this)) t.noSecureLock else null)
+        val method = Ui.card(this)
         method.addView(Ui.navRow(
-            this, t.pinTitle, null, if (hasPin) t.pinIsSet else t.pinNotSet,
-            if (hasPin) Glass.GREEN else Glass.TEXT_SOFT
+            this, t.pinTitle, null, if (AppLock.hasPin(this)) t.pinIsSet else t.pinNotSet
         ) {
             LockSetup.askPin(this, onSaved = {
                 build()
@@ -162,18 +130,18 @@ class AppLockActivity : Activity() {
             }
         }
         method.addView(selfRow.view)
-        root.addView(method, Ui.lp(dp(8)))
+        root.addView(method, Ui.lp(dp(16)))
 
         // Berechtigung + Tipp
         if (acc) {
-            root.addView(Ui.section(this, t.secPermissions), Ui.lp(dp(26)))
-            val perm = Ui.card(this, 2)
-            perm.addView(Ui.navRow(this, t.accTitle, t.accSub, t.granted, Glass.GREEN) { openAccessibility() })
-            root.addView(perm, Ui.lp(dp(8)))
+            val perm = Ui.card(this)
+            perm.addView(Ui.navRow(this, t.accTitle, t.accSub, t.granted) { openAccessibility() })
+            Ui.addSection(root, t.secPermissions, perm)
         }
-        root.addView(Glass.label(this, t.settingsHint, 12.5f).apply {
-            gravity = Gravity.CENTER
-        }, Ui.lp(dp(20)))
+        root.addView(Ui.footnote(this, t.settingsHint), Ui.lp(dp(if (acc) 0 else 12)))
+
+        // Beim Neuaufbau an derselben Stelle bleiben
+        if (scrolled > 0) s.scroll.post { s.scroll.scrollTo(0, scrolled) }
 
         if (first) {
             Ui.animateIn(root)
@@ -184,13 +152,10 @@ class AppLockActivity : Activity() {
     // ---------------------------------------------------------------- Bedienungshilfe
 
     private fun askAccessibility() {
-        val d = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(t.accTitle)
-            .setMessage(t.accExplain)
-            .setPositiveButton(t.allow) { _, _ -> openAccessibility() }
-            .setNegativeButton(t.cancel, null)
-            .show()
-        LockSetup.glassy(this, d)
+        Dialogs.alert(this, t.accTitle, t.accExplain, listOf(
+            Dialogs.Btn(t.allow, strong = true) { openAccessibility() },
+            Dialogs.Btn(t.cancel)
+        ))
     }
 
     private fun openAccessibility() {

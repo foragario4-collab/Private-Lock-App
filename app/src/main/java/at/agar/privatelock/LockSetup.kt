@@ -1,11 +1,7 @@
 package at.agar.privatelock
 
 import android.app.Activity
-import android.app.AlertDialog
-import android.graphics.drawable.InsetDrawable
-import android.text.InputType
-import android.view.Gravity
-import android.widget.LinearLayout
+import android.app.Dialog
 
 /**
  * Sorgt dafür, dass vor dem Sperren immer eine Sperrmethode feststeht –
@@ -24,31 +20,31 @@ object LockSetup {
         }
         val t = L.of(a)
         val system = AppLock.systemAvailable(a)
-        val b = AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(t.methodTitle)
-            .setMessage(if (system) t.setupMsg else t.setupMsg + "\n\n" + t.noSecureLock)
-            .setCancelable(false)
-            .setNeutralButton(t.methodPin) { _, _ ->
-                askPin(a, onSaved = {
-                    AppLock.setMethod(a, AppLock.METHOD_PIN)
-                    onReady()
-                }, onCancel = onCancel)
-            }
-            .setNegativeButton(t.cancel) { _, _ -> onCancel() }
+        val buttons = ArrayList<Dialogs.Btn>()
         if (system) {
-            b.setPositiveButton(t.methodSystem) { _, _ ->
+            buttons.add(Dialogs.Btn(t.methodSystem, strong = true) {
                 AppLock.setMethod(a, AppLock.METHOD_SYSTEM)
                 onReady()
-            }
+            })
         }
-        glassy(a, b.show())
+        buttons.add(Dialogs.Btn(t.methodPin, strong = !system) {
+            askPin(a, onSaved = {
+                AppLock.setMethod(a, AppLock.METHOD_PIN)
+                onReady()
+            }, onCancel = onCancel)
+        })
+        buttons.add(Dialogs.Btn(t.cancel) { onCancel() })
+        Dialogs.alert(
+            a, t.methodTitle, if (system) t.setupMsg else t.setupMsg + "\n\n" + t.noSecureLock,
+            buttons, cancelable = false
+        )
     }
 
     /** Dialog: eigene PIN zweimal eingeben – mit eigenem Ziffernfeld statt Handy-Tastatur */
     fun askPin(a: Activity, onSaved: () -> Unit, onCancel: () -> Unit = {}) {
         val t = L.of(a)
         var first: String? = null
-        lateinit var d: AlertDialog
+        lateinit var d: Dialog
         lateinit var pad: PinPad
         pad = PinPad(a, 0) { pin ->
             val f = first
@@ -77,22 +73,6 @@ object LockSetup {
             }
         }
         pad.title.text = t.newPin
-        pad.setPadding(a.dp(8), a.dp(16), a.dp(8), a.dp(8))
-        d = AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(t.pinTitle)
-            .setView(pad)
-            .setCancelable(false)
-            .setNegativeButton(t.cancel) { _, _ -> onCancel() }
-            .show()
-        glassy(a, d)
-    }
-
-    fun glassy(a: Activity, d: AlertDialog) {
-        d.window?.setBackgroundDrawable(InsetDrawable(
-            LiquidGlassDrawable(a.dp(28).toFloat(), 0xF2141A2A.toInt(), a.dp(1).toFloat() * 1.5f), a.dp(16)
-        ))
-        for (btn in intArrayOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {
-            d.getButton(btn)?.setTextColor(Glass.ACCENT)
-        }
+        d = Dialogs.panel(a, t.pinTitle, pad, t.cancel, onCancel)
     }
 }

@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -21,14 +20,15 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Startseite: großer Schalter, Empfindlichkeit mit Live-Anzeige, Modus, Test */
+/** Startseite: Schutz ein/aus, Empfindlichkeit mit Live-Anzeige, Modus, Test */
 class MainActivity : Activity(), SensorEventListener {
 
     private lateinit var frame: FrameLayout
-    private lateinit var orb: OrbView
+    private lateinit var power: PowerCard
     private lateinit var statusDot: View
     private lateinit var statusText: TextView
     private lateinit var warnBox: LinearLayout
+    private lateinit var sensWord: TextView
     private lateinit var sensValue: TextView
     private lateinit var graph: SensorGraphView
     private lateinit var modeText: TextView
@@ -53,31 +53,23 @@ class MainActivity : Activity(), SensorEventListener {
         LockService.createChannels(this)
         sm = getSystemService(SENSOR_SERVICE) as? SensorManager
         Ui.edgeToEdge(this)
-        val s = Ui.screen(this)
+        val s = Ui.screen(this, "Private Lock", action = Ui.iconButton(this, R.drawable.ic_settings, t.settings) {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        })
         frame = s.frame
         val root = s.root
 
-        // Kopf: Titel + Status, rechts Einstellungen
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titles.addView(Glass.label(this, "Private Lock", 30f, Glass.TEXT, bold = true).apply { letterSpacing = -0.02f })
+        // Status unter dem Titel
         val statusLine = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(dp(4), 0, dp(4), 0)
         }
         statusDot = View(this)
-        statusLine.addView(statusDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(8) })
-        statusText = Glass.label(this, "", 14f)
-        statusLine.addView(statusText)
-        titles.addView(statusLine, Ui.lp(dp(4)))
-        header.addView(titles, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(Ui.iconButton(this, R.drawable.ic_settings, t.settings) {
-            startActivity(Intent(this, SettingsActivity::class.java))
-        }, LinearLayout.LayoutParams(dp(46), dp(46)))
-        root.addView(header)
+        statusLine.addView(statusDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(7) })
+        statusText = Style.label(this, "", 15f, Style.SUB)
+        statusLine.addView(statusText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(statusLine, Ui.lp(dp(4)))
 
         // Hinweis, falls die Sperr-Berechtigung fehlt
         warnBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -87,62 +79,51 @@ class MainActivity : Activity(), SensorEventListener {
         updateBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(updateBox, Ui.lp(0))
 
-        // Großer Knopf
-        orb = OrbView(this)
-        orb.onToggle = { toggle() }
-        root.addView(orb, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            topMargin = dp(6)
-        })
+        // Schutz ein/aus
+        power = PowerCard(this)
+        power.onToggle = { toggle() }
+        root.addView(power, Ui.lp(dp(16)))
 
         // Empfindlichkeit
-        val sensCard = Ui.card(this, 16)
-        val sensHead = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        sensHead.addView(Glass.label(this, t.sensitivity, 16f, Glass.TEXT).apply {
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        sensValue = Glass.label(this, "", 14f)
+        val sensCard = Ui.card(this)
+        val sensHead = Ui.row(this).apply { setPaddingRelative(dp(16), dp(12), dp(16), 0) }
+        sensWord = Style.label(this, "", 17f)
+        sensHead.addView(sensWord, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        sensValue = Style.label(this, "", 17f, Style.SUB)
         sensHead.addView(sensValue)
         sensCard.addView(sensHead)
         sensCard.addView(Ui.slider(this, 9, Prefs.sens(this) - 1) { p, fromUser ->
             if (fromUser) Prefs.setSens(this, p + 1)
             updateSensLabel(p + 1)
             refreshThreshold()
-        }, Ui.lp(dp(8)))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+        sensCard.addView(Ui.separator(this))
         graph = SensorGraphView(this)
-        sensCard.addView(graph, Ui.lp(dp(6)))
-        sensCard.addView(Glass.label(this, t.graphCaption, 12.5f), Ui.lp(dp(10)))
-        root.addView(sensCard, Ui.lp(dp(6)))
+        sensCard.addView(graph, Ui.lp(dp(14)).apply {
+            marginStart = dp(16)
+            marginEnd = dp(16)
+            bottomMargin = dp(14)
+        })
+        Ui.addSection(root, t.sensitivity, sensCard, t.graphCaption)
 
         // Modus
-        val modeCard = Ui.card(this, 14)
         val modeIdx = Prefs.MODES.indexOf(Prefs.mode(this)).coerceAtLeast(0)
-        modeCard.addView(GlassSegmented(this, listOf(t.modeNormal, t.modeDrive, t.modeBag), modeIdx) { i ->
+        root.addView(Segmented(this, listOf(t.modeNormal, t.modeDrive, t.modeBag), modeIdx) { i ->
             Prefs.setMode(this, Prefs.MODES[i])
             updateModeText()
             refreshThreshold()
-        })
-        modeText = Glass.label(this, "", 13f).apply {
-            minLines = 2
-            setPadding(dp(4), 0, dp(4), 0)
-        }
-        modeCard.addView(modeText, Ui.lp(dp(10)))
-        root.addView(modeCard, Ui.lp(dp(16)))
+        }, Ui.lp(dp(28)))
+        modeText = Ui.footnote(this, "").apply { minLines = 2 }
+        root.addView(modeText, Ui.lp(0))
 
         // App-Sperre
         appLockBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(appLockBox, Ui.lp(dp(16)))
+        root.addView(appLockBox, Ui.lp(dp(20)))
 
         // Test
-        root.addView(Glass.button(this, t.testButton) { startTest() }, Ui.lp(dp(16)))
-        root.addView(Glass.label(this, t.testCaption, 12.5f).apply {
-            gravity = Gravity.CENTER
-        }, Ui.lp(dp(8)))
+        val testCard = Ui.card(this)
+        testCard.addView(Ui.actionRow(this, t.testButton) { startTest() })
+        Ui.addSection(root, null, testCard, t.testCaption)
 
         updateSensLabel(Prefs.sens(this))
         updateModeText()
@@ -231,13 +212,13 @@ class MainActivity : Activity(), SensorEventListener {
     private fun refreshStatus(animate: Boolean) {
         val active = Prefs.active(this)
         val admin = Admin.isActive(this)
-        orb.show(active, animate)
+        power.show(active, animate)
 
         val (color, text) = when {
-            active && !admin -> Glass.ORANGE to t.statusAdminMissing
-            active && Prefs.drivingByCar(this) -> 0xFF30D158.toInt() to t.statusDriveCar
-            active -> 0xFF30D158.toInt() to t.statusActive
-            else -> 0x80EBEBF5.toInt() to t.statusOff
+            active && !admin -> Style.ORANGE to t.statusAdminMissing
+            active && Prefs.drivingByCar(this) -> Style.GREEN to t.statusDriveCar
+            active -> Style.GREEN to t.statusActive
+            else -> Style.TER to t.statusOff
         }
         statusDot.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
@@ -247,10 +228,10 @@ class MainActivity : Activity(), SensorEventListener {
 
         warnBox.removeAllViews()
         if (!admin) {
-            val card = Ui.card(this, 2)
+            val card = Ui.card(this)
             card.addView(Ui.navRow(
                 this, t.statusAdminMissing, t.adminMissingSub,
-                t.allow, Glass.ORANGE
+                t.allow, Style.BLUE, Style.tile(this, R.drawable.ic_alert, Style.ORANGE)
             ) { requestAdmin(REQ_ADMIN_ONLY) })
             warnBox.addView(card, Ui.lp(dp(16)))
         }
@@ -260,9 +241,10 @@ class MainActivity : Activity(), SensorEventListener {
     private fun showUpdate(rel: Updater.Release) {
         if (isFinishing) return
         updateBox.removeAllViews()
-        val card = Ui.card(this, 2)
+        val card = Ui.card(this)
         card.addView(Ui.navRow(
-            this, "⬆️  " + String.format(t.updateAvailable, rel.version), null, t.updateInstall, Glass.GREEN
+            this, String.format(t.updateAvailable, rel.version), null, t.updateInstall, Style.BLUE,
+            Style.tile(this, R.drawable.ic_download, Style.GREEN)
         ) { Updater.install(this, frame, rel) })
         updateBox.addView(card, Ui.lp(dp(16)))
     }
@@ -270,16 +252,17 @@ class MainActivity : Activity(), SensorEventListener {
     /** Karte "App-Sperre": Anzahl geschützter Apps + "Jetzt alle sperren" */
     private fun refreshAppLock() {
         appLockBox.removeAllViews()
-        val card = Ui.card(this, 2)
+        val card = Ui.card(this)
         val n = AppLock.selected(this).size
         val acc = AppLockService.isEnabled(this)
         card.addView(Ui.navRow(
-            this, "🔒  " + t.secAppLock, String.format(t.appsCount, n.toString()),
-            if (acc || n == 0) null else t.allow, Glass.ORANGE
+            this, t.secAppLock, String.format(t.appsCount, n.toString()),
+            if (acc || n == 0) null else t.allow, Style.BLUE,
+            Style.tile(this, R.drawable.ic_stat_lock, Style.BLUE)
         ) { startActivity(Intent(this, AppLockActivity::class.java)) })
         if (n > 0) {
             card.addView(Ui.separator(this))
-            card.addView(Ui.navRow(this, t.lockAllNow, null, null) {
+            card.addView(Ui.actionRow(this, t.lockAllNow) {
                 LockSetup.ensure(this, onReady = {
                     AppLock.lockAll(this)
                     AppLock.selfUnlocked = true
@@ -297,7 +280,8 @@ class MainActivity : Activity(), SensorEventListener {
             sens <= 7 -> t.medium
             else -> t.high
         }
-        sensValue.text = "$word · $sens/10"
+        sensWord.text = word
+        sensValue.text = "$sens/10"
     }
 
     private fun updateModeText() {
