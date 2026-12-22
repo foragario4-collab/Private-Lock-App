@@ -391,7 +391,7 @@ object Ui {
             gravity = Gravity.CENTER
             setLineSpacing(0f, 1.1f)
             setPadding(ctx.dp(20), ctx.dp(13), ctx.dp(20), ctx.dp(13))
-            background = Style.round(ctx, 22, if (Style.dark) 0xF23A3A3C.toInt() else 0xE61C1C1E.toInt())
+            background = Style.round(ctx, 22, if (Style.dark) 0xF23A3A3C.toInt() else 0xF51C1C1E.toInt())
         }
         val bottom = frame.rootWindowInsets?.systemWindowInsetBottom ?: 0
         frame.addView(tv, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {

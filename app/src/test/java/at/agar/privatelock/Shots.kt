@@ -66,6 +66,23 @@ class Shots {
     @Test @Config(qualifiers = "w393dp-h1500dp-xhdpi") fun tallAr() = set("ar", "ar")
     @Test @Config(qualifiers = "w360dp-h1500dp-xhdpi") fun tallVi() = set("ru", "ru")
 
+    @Test @Config(qualifiers = "w393dp-h800dp-xhdpi") fun picker() {
+        prep("de")
+        val pm = shadowOf(ctx.packageManager)
+        for (n in listOf("Banking", "Fotos", "Mail", "Signal", "Einstellungen")) {
+            val c = android.content.ComponentName("x." + n.lowercase(), "x.Main")
+            pm.addActivityIfNotPresent(c)
+            pm.addIntentFilterForActivity(c, android.content.IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        }
+        AppLock.setSelected(ctx, "x.mail", true)
+        val a = open(AppPickerActivity::class.java)
+        Thread.sleep(1500); idle()
+        save(a.window.decorView, "picker")
+        val v = android.widget.ImageView(a).apply { setImageDrawable(a.getDrawable(R.mipmap.ic_launcher)); layout(0, 0, 400, 400) }
+        v.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY)); v.layout(0, 0, 400, 400)
+        save(v, "icon")
+    }
+
     private fun small(tag: String) {
         prep("de")
         Prefs.setActive(ctx, true)

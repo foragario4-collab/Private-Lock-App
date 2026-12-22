@@ -48,7 +48,7 @@ class PinPad(ctx: Context, var autoLength: Int, private val onSubmit: (String) -
             listOf("7", "8", "9"),
             listOf("✓", "0", "⌫")
         )
-        rows.forEachIndexed { i, row ->
+        rows.forEach { row ->
             val line = LinearLayout(ctx).apply {
                 orientation = HORIZONTAL
                 gravity = Gravity.CENTER

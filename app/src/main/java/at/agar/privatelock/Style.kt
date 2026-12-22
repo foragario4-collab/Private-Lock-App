@@ -44,14 +44,14 @@ object Style {
         ground = 0xFFF2F2F7.toInt(), card = 0xFFFFFFFF.toInt(), card2 = 0xFFFFFFFF.toInt(),
         text = 0xFF000000.toInt(), sub = 0xFF8A8A8E.toInt(), ter = 0xFFC5C5C7.toInt(), sep = 0x293C3C43,
         blue = 0xFF007AFF.toInt(), red = 0xFFFF3B30.toInt(), orange = 0xFFFF9500.toInt(), green = 0xFF34C759.toInt(),
-        fill = 0x1F767680, pressed = 0x12767680, tint = 0x1A007AFF, bar = 0xF7F9F9F9.toInt()
+        fill = 0x1F767680, pressed = 0x12767680, tint = 0x1A007AFF, bar = 0xFFF9F9F9.toInt()
     )
 
     private val DARK = Palette(
         ground = 0xFF000000.toInt(), card = 0xFF1C1C1E.toInt(), card2 = 0xFF2C2C2E.toInt(),
         text = 0xFFFFFFFF.toInt(), sub = 0xFF8D8D93.toInt(), ter = 0xFF48484A.toInt(), sep = 0x99545458.toInt(),
         blue = 0xFF0A84FF.toInt(), red = 0xFFFF453A.toInt(), orange = 0xFFFF9F0A.toInt(), green = 0xFF30D158.toInt(),
-        fill = 0x3D767680, pressed = 0x24767680, tint = 0x2E0A84FF, bar = 0xF7121214.toInt()
+        fill = 0x3D767680, pressed = 0x24767680, tint = 0x2E0A84FF, bar = 0xFF121214.toInt()
     )
 
     private var p = LIGHT
@@ -108,7 +108,8 @@ object Style {
             typeface = font(ctx, weight)
             includeFontPadding = false
             // Bei Arabisch & Co. würde Laufweite die verbundenen Buchstaben auseinanderreißen
-            if (!L.isRtl(ctx)) letterSpacing = -0.011f
+            // und Texte, die mit „PIN“ o. Ä. beginnen, stünden sonst auf der falschen Seite
+            if (L.isRtl(ctx)) textDirection = View.TEXT_DIRECTION_RTL else letterSpacing = -0.011f
         }
 
     // ---------------------------------------------------------------- Flächen
@@ -146,7 +147,7 @@ object Style {
     /** Farbiges Symbol-Kästchen links in einer Zeile */
     fun tile(ctx: Context, res: Int, color: Int): ImageView = icon(ctx, res, Color.WHITE).apply {
         background = round(ctx, 8, color)
-        val pad = ctx.dp(6)
+        val pad = ctx.dp(5)
         setPadding(pad, pad, pad, pad)
     }
 
