@@ -112,7 +112,7 @@ class LockActivity : Activity() {
         val root = s.root
         root.gravity = Gravity.CENTER_HORIZONTAL
         val pinMode = AppLock.usesPin(this)
-        root.setPadding(dp(24), if (pinMode) dp(64) else dp(110), dp(24), dp(40))
+        root.setPadding(dp(24), if (pinMode) dp(36) else dp(96), dp(24), dp(24))
 
         val icon = ImageView(this).apply {
             setImageDrawable(appIcon())
@@ -120,20 +120,22 @@ class LockActivity : Activity() {
         }
         val iconSize = if (pinMode) dp(64) else dp(84)
         root.addView(icon, LinearLayout.LayoutParams(iconSize, iconSize))
-        root.addView(Glass.label(this, appLabel(), 26f, Glass.TEXT, bold = true).apply {
+        root.addView(Style.label(this, appLabel(), 28f, Style.TEXT, Style.Weight.DISPLAY).apply {
             gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(18) })
-        root.addView(Glass.label(this, "🔒  " + t.lockedApp, 15f).apply { gravity = Gravity.CENTER },
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(6) })
-
-        if (AppLock.usesPin(this)) buildPin(root) else {
-            root.addView(Glass.button(this, t.unlock, primary = true) { systemAuth() }, Ui.lp(dp(40)))
+        }, Ui.lp(dp(16)))
+        val locked = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
         }
-        root.addView(Glass.button(this, t.cancel) { goHome() }, Ui.lp(dp(12)))
+        locked.addView(Style.icon(this, R.drawable.ic_stat_lock, Style.SUB),
+            LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginEnd = dp(5) })
+        locked.addView(Style.label(this, t.lockedApp, 15f, Style.SUB))
+        root.addView(locked, Ui.lp(dp(6)))
+
+        if (pinMode) buildPin(root) else {
+            root.addView(Style.button(this, t.unlock, primary = true) { systemAuth() }, Ui.lp(dp(40)))
+        }
+        root.addView(Style.textButton(this, t.cancel) { goHome() }, Ui.lp(dp(10)))
         Ui.animateIn(root)
     }
 

@@ -2,237 +2,357 @@ package at.agar.privatelock
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Typeface
+import android.graphics.ColorFilter
+import android.graphics.PixelFormat
+import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
-import android.content.res.ColorStateList
-import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
+import android.os.Build
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
-import android.view.animation.AccelerateInterpolator
+import android.view.Window
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import java.util.Locale
 
-/** Bausteine für die Bildschirme im Liquid-Glass-Look */
+/** Bausteine für die Bildschirme: Titel, Karten, Zeilen, Meldungen */
 object Ui {
 
-    class Screen(val frame: FrameLayout, val root: LinearLayout)
+    class Screen(val frame: FrameLayout, val root: LinearLayout, val scroll: ScrollView)
 
-    class SwitchRow(val view: LinearLayout, val sw: GlassSwitch)
+    class SwitchRow(val view: LinearLayout, val sw: IosSwitch)
 
-    @Suppress("DEPRECATION")
+    private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
+    private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
+
     fun edgeToEdge(a: Activity) {
-        a.window.statusBarColor = Color.TRANSPARENT
-        a.window.navigationBarColor = Color.TRANSPARENT
-        a.window.decorView.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        Style.load(a)
+        edgeToEdge(a.window)
     }
 
-    /** Hintergrund mit Farbflecken + scrollbare Spalte */
-    fun screen(a: Activity): Screen {
+    /** Inhalt bis unter Status- und Navigationsleiste, Symbole dort passend hell/dunkel */
+    @Suppress("DEPRECATION")
+    fun edgeToEdge(w: Window) {
+        w.statusBarColor = Color.TRANSPARENT
+        w.navigationBarColor = Color.TRANSPARENT
+        var flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        if (!Style.dark) {
+            flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            if (Build.VERSION.SDK_INT >= 27) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+        w.decorView.systemUiVisibility = flags
+    }
+
+    /** Abstände der Systemleisten melden: links, oben, rechts, unten (unten inkl. Tastatur) */
+    @Suppress("DEPRECATION")
+    fun onInsets(v: View, apply: (Int, Int, Int, Int) -> Unit) {
+        v.setOnApplyWindowInsetsListener { _, i ->
+            apply(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom)
+            i
+        }
+    }
+
+    /**
+     * Bildschirm mit scrollbarer Spalte. Mit [title]: großer Titel, der beim Scrollen klein in die
+     * Leiste oben wandert. [onBack] zeigt links „‹ Zurück“, [action] ist ein Knopf rechts oben.
+     */
+    fun screen(a: Activity, title: String? = null, onBack: (() -> Unit)? = null, action: View? = null): Screen {
         val frame = FrameLayout(a)
-        frame.background = Glass.backdrop()
+        frame.setBackgroundColor(Style.GROUND)
         // Arabisch, Persisch, Urdu, Hebräisch: alles von rechts nach links
         frame.layoutDirection = if (L.isRtl(a)) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
-        val blobs = listOf(
-            Triple(0xE63A5BFF.toInt(), 460, Pair(-150, -80)),
-            Triple(0xD9B23CFF.toInt(), 420, Pair(170, 330)),
-            Triple(0xD900C2A8.toInt(), 460, Pair(-150, 680))
-        )
-        for ((color, size, pos) in blobs) {
-            val b = Glass.blob(a, color, size)
-            b.translationX = a.dp(pos.first).toFloat()
-            b.translationY = a.dp(pos.second).toFloat()
-            frame.addView(b)
-        }
         val root = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(a.dp(20), a.dp(56), a.dp(20), a.dp(48))
+            setPadding(a.dp(16), 0, a.dp(16), a.dp(36))
         }
         val scroll = ScrollView(a).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            addView(root)
+            clipToPadding = false
+            isFillViewport = title == null
+            addView(root, FrameLayout.LayoutParams(MATCH, WRAP))
         }
-        frame.addView(scroll, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
-        ))
+        frame.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+
+        var bar: FrameLayout? = null
+        if (title != null) {
+            val big = Style.label(a, title, 34f, Style.TEXT, Style.Weight.DISPLAY).apply {
+                setPaddingRelative(a.dp(4), a.dp(3), a.dp(4), 0)
+                if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+            }
+            root.addView(big)
+            bar = bar(a, title, onBack, action, scroll, big)
+            frame.addView(bar, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
+        }
+        val barView = bar
+        onInsets(frame) { l, top, r, bottom ->
+            frame.setPadding(l, 0, r, 0)
+            barView?.setPadding(0, top, 0, 0)
+            scroll.setPadding(0, top + if (barView != null) a.dp(44) else 0, 0, bottom)
+        }
         a.setContentView(frame)
-        return Screen(frame, root)
+        return Screen(frame, root, scroll)
     }
 
-    /** Abschnitte gleiten nacheinander weich von unten herein */
+    private fun bar(a: Activity, title: String, onBack: (() -> Unit)?, action: View?, scroll: ScrollView, big: View): FrameLayout {
+        val bar = FrameLayout(a)
+        val bg = LayerDrawable(arrayOf(ColorDrawable(Style.SEP), ColorDrawable(Style.BAR))).apply {
+            setLayerGravity(0, Gravity.BOTTOM)
+            setLayerHeight(0, hairline(a))
+            setLayerInset(1, 0, 0, 0, hairline(a))
+            alpha = 0
+        }
+        bar.background = bg
+        val small = Style.label(a, title, 17f, Style.TEXT, Style.Weight.SEMIBOLD).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            alpha = 0f
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        bar.addView(small, FrameLayout.LayoutParams(MATCH, a.dp(44)).apply {
+            leftMargin = a.dp(104)
+            rightMargin = a.dp(104)
+        })
+        if (onBack != null) {
+            bar.addView(backButton(a, onBack), FrameLayout.LayoutParams(WRAP, a.dp(44), Gravity.START))
+        }
+        if (action != null) {
+            bar.addView(action, FrameLayout.LayoutParams(a.dp(52), a.dp(44), Gravity.END))
+        }
+        var shown = false
+        scroll.setOnScrollChangeListener { _, _, y, _, _ ->
+            bg.alpha = (y * 255 / a.dp(12)).coerceIn(0, 255)
+            val now = y > big.bottom - a.dp(8)
+            if (now != shown) {
+                shown = now
+                small.animate().alpha(if (now) 1f else 0f).setDuration(180).start()
+            }
+        }
+        return bar
+    }
+
+    /** Abschnitte blenden beim Öffnen weich ein */
     fun animateIn(root: LinearLayout) {
         for (i in 0 until root.childCount) {
             val v = root.getChildAt(i)
             v.alpha = 0f
-            v.translationY = root.context.dp(22).toFloat()
+            v.translationY = root.context.dp(10).toFloat()
             v.animate().alpha(1f).translationY(0f)
-                .setStartDelay(45L * i).setDuration(520)
-                .setInterpolator(DecelerateInterpolator(2f)).start()
+                .setStartDelay(18L * i).setDuration(280)
+                .setInterpolator(DecelerateInterpolator(1.6f)).start()
         }
     }
 
-    fun lp(top: Int) = LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-    ).apply { topMargin = top }
+    fun lp(top: Int) = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = top }
 
-    fun card(ctx: Context, padV: Int): LinearLayout = LinearLayout(ctx).apply {
+    private fun hairline(ctx: Context) = (ctx.resources.displayMetrics.density / 2f).toInt().coerceAtLeast(1)
+
+    /** Weiße Karte; die Zeilen gehen bis an den Rand und werden an den runden Ecken sauber beschnitten */
+    fun card(ctx: Context, radiusDp: Int = 12): LinearLayout = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(ctx.dp(18), ctx.dp(padV), ctx.dp(18), ctx.dp(padV))
-        background = Glass.surface(ctx, 26)
+        background = Style.round(ctx, radiusDp, Style.CARD)
+        clipToOutline = true
     }
 
-    fun section(ctx: Context, s: String) = Glass.label(ctx, s.uppercase(), 13f).apply {
-        letterSpacing = 0.06f
-        setPaddingRelative(ctx.dp(6), 0, 0, 0)
+    /** Kleine Überschrift über einer Karte */
+    fun section(ctx: Context, s: String) =
+        Style.label(ctx, s.uppercase(Locale(L.code(ctx))), 13f, Style.SUB).apply {
+            setPaddingRelative(ctx.dp(20), 0, ctx.dp(20), 0)
+            if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+        }
+
+    /** Überschrift + Inhalt mit den richtigen Abständen */
+    fun addSection(root: LinearLayout, title: String?, content: View, foot: String? = null) {
+        val ctx = root.context
+        if (title != null) root.addView(section(ctx, title), lp(ctx.dp(28)))
+        root.addView(content, lp(ctx.dp(if (title != null) 7 else 28)))
+        if (foot != null) root.addView(footnote(ctx, foot))
     }
 
-    fun separator(ctx: Context) = View(ctx).apply {
-        background = ColorDrawable(0x1FFFFFFF)
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
+    /** Erklärung unter einer Karte */
+    fun footnote(ctx: Context, s: String, color: Int = Style.SUB) = Style.label(ctx, s, 13f, color).apply {
+        setLineSpacing(0f, 1.14f)
+        setPaddingRelative(ctx.dp(20), ctx.dp(7), ctx.dp(20), 0)
     }
 
-    private fun texts(ctx: Context, title: String, sub: String?, titleColor: Int = Glass.TEXT): LinearLayout =
+    /** Feine Linie zwischen Zeilen, links eingerückt und rechts bis zum Rand */
+    fun separator(ctx: Context, startDp: Int = 16) = View(ctx).apply {
+        setBackgroundColor(Style.SEP)
+        layoutParams = LinearLayout.LayoutParams(MATCH, hairline(ctx)).apply { marginStart = ctx.dp(startDp) }
+    }
+
+    private fun texts(ctx: Context, title: String, sub: String?, titleColor: Int): LinearLayout =
         LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            addView(Glass.label(ctx, title, 17f, titleColor))
-            if (sub != null) addView(Glass.label(ctx, sub, 13f), lp(ctx.dp(2)))
+            addView(Style.label(ctx, title, 17f, titleColor))
+            if (sub != null) addView(Style.label(ctx, sub, 14f, Style.SUB).apply {
+                setLineSpacing(0f, 1.06f)
+            }, lp(ctx.dp(3)))
         }
+
+    fun row(ctx: Context): LinearLayout = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = ctx.dp(44)
+        setPaddingRelative(ctx.dp(16), ctx.dp(11), ctx.dp(16), ctx.dp(11))
+    }
+
+    /** Schalter rechts in eine Zeile setzen (sein Schatten-Rand zählt nicht zum Abstand) */
+    fun addSwitch(row: LinearLayout, sw: IosSwitch) {
+        val air = row.context.dp(IosSwitch.AIR)
+        row.addView(sw, LinearLayout.LayoutParams(WRAP, WRAP).apply {
+            marginStart = row.context.dp(12) - air
+            marginEnd = -air
+            topMargin = -air
+            bottomMargin = -air
+        })
+        row.clipChildren = false
+        row.clipToPadding = false
+    }
 
     /** Zeile mit Schalter rechts; Tippen auf die ganze Zeile schaltet auch */
     fun switchRow(ctx: Context, title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit): SwitchRow {
-        val r = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = ctx.dp(56)
-            setPadding(0, ctx.dp(12), 0, ctx.dp(12))
-        }
-        r.addView(texts(ctx, title, sub), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        val sw = GlassSwitch(ctx)
+        val r = row(ctx)
+        r.addView(texts(ctx, title, sub, Style.TEXT), LinearLayout.LayoutParams(0, WRAP, 1f))
+        val sw = IosSwitch(ctx)
+        sw.contentDescription = title
         sw.setOn(checked)
         sw.onChange = { v ->
             sw.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             onChange(v)
         }
-        r.addView(sw, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { marginStart = ctx.dp(12) })
+        addSwitch(r, sw)
         r.isClickable = true
         r.setOnClickListener { if (sw.isEnabled) sw.setOn(!sw.isChecked, animate = true, fromUser = true) }
         return SwitchRow(r, sw)
     }
 
-    /** Zeile mit Wert/Pfeil rechts */
-    fun navRow(ctx: Context, title: String, sub: String?, value: String?, valueColor: Int = Glass.TEXT_SOFT,
-               danger: Boolean = false, onClick: (() -> Unit)?): LinearLayout {
-        val r = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = ctx.dp(56)
-            setPadding(0, ctx.dp(12), 0, ctx.dp(12))
-        }
-        r.addView(texts(ctx, title, sub, if (danger) 0xFFFF8A80.toInt() else Glass.TEXT),
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        val arrow = if (L.isRtl(ctx)) "‹" else "›"
-        val right = when {
-            value != null && onClick != null -> "$value  $arrow"
-            value != null -> value
-            onClick != null -> arrow
-            else -> null
-        }
-        if (right != null) {
-            r.addView(Glass.label(ctx, right, if (value == null) 24f else 16f, valueColor),
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { marginStart = ctx.dp(12) })
+    /** Zeile mit Wert/Pfeil rechts, wahlweise mit Symbol-Kästchen links */
+    fun navRow(ctx: Context, title: String, sub: String?, value: String?, valueColor: Int = Style.SUB,
+               tile: View? = null, onClick: (() -> Unit)?): LinearLayout {
+        val r = row(ctx)
+        addTile(r, tile)
+        r.addView(texts(ctx, title, sub, Style.TEXT), LinearLayout.LayoutParams(0, WRAP, 1f))
+        if (value != null) {
+            r.addView(Style.label(ctx, value, 17f, valueColor).apply {
+                maxWidth = ctx.dp(180)
+                textAlignment = View.TEXT_ALIGNMENT_VIEW_END
+            }, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dp(12) })
         }
         if (onClick != null) {
-            r.isClickable = true
-            r.background = RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), null, ColorDrawable(Color.WHITE))
-            r.setOnClickListener {
-                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                onClick()
-            }
-            Glass.pressEffect(r, 0.98f)
+            r.addView(chevron(ctx), LinearLayout.LayoutParams(ctx.dp(8), ctx.dp(14)).apply { marginStart = ctx.dp(10) })
+            clickable(r, onClick)
         }
         return r
     }
 
-    /** Zeile mit Titel, Erklärung und Auswahl-Leiste darunter */
-    fun segmentRow(ctx: Context, title: String, sub: String?, labels: List<String>, selected: Int,
-                   onSelect: (Int) -> Unit): LinearLayout = LinearLayout(ctx).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(0, ctx.dp(12), 0, ctx.dp(14))
-        addView(texts(ctx, title, sub))
-        addView(GlassSegmented(ctx, labels, selected, onSelect), lp(ctx.dp(10)))
+    /** Zeile mit Häkchen (erfüllt) oder Ausrufezeichen (fehlt); null = unbekannt */
+    fun checkRow(ctx: Context, title: String, ok: Boolean?, onClick: (() -> Unit)?): LinearLayout {
+        if (ok == null) return navRow(ctx, title, null, "?", onClick = onClick)
+        val r = row(ctx)
+        r.addView(texts(ctx, title, null, Style.TEXT), LinearLayout.LayoutParams(0, WRAP, 1f))
+        r.addView(
+            Style.icon(ctx, if (ok) R.drawable.ic_check_circle else R.drawable.ic_alert_circle, if (ok) Style.GREEN else Style.ORANGE),
+            LinearLayout.LayoutParams(ctx.dp(22), ctx.dp(22)).apply { marginStart = ctx.dp(12) })
+        if (onClick != null) {
+            r.addView(chevron(ctx), LinearLayout.LayoutParams(ctx.dp(8), ctx.dp(14)).apply { marginStart = ctx.dp(10) })
+            clickable(r, onClick)
+        }
+        return r
     }
 
-    /** Runder Glas-Knopf mit Symbol */
-    fun iconButton(ctx: Context, icon: Int, desc: String, onClick: () -> Unit): ImageView = ImageView(ctx).apply {
-        setImageResource(icon)
+    /** Zeile, die etwas auslöst: Text in Blau (oder Rot) */
+    fun actionRow(ctx: Context, title: String, sub: String? = null, color: Int = Style.BLUE, onClick: () -> Unit): LinearLayout {
+        val r = row(ctx)
+        r.addView(texts(ctx, title, sub, color), LinearLayout.LayoutParams(0, WRAP, 1f))
+        clickable(r, onClick)
+        return r
+    }
+
+    private fun addTile(r: LinearLayout, tile: View?) {
+        if (tile == null) return
+        val ctx = r.context
+        r.addView(tile, LinearLayout.LayoutParams(ctx.dp(30), ctx.dp(30)).apply { marginEnd = ctx.dp(12) })
+    }
+
+    private fun clickable(r: LinearLayout, onClick: () -> Unit) {
+        r.isClickable = true
+        r.isFocusable = true
+        r.background = Style.pressable()
+        r.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            onClick()
+        }
+    }
+
+    private fun chevron(ctx: Context) = Style.icon(ctx, R.drawable.ic_chevron, Style.TER).apply {
+        if (L.isRtl(ctx)) scaleX = -1f // Pfeil zeigt bei RTL nach links
+    }
+
+    /** Symbol-Knopf in der Leiste oben */
+    fun iconButton(ctx: Context, icon: Int, desc: String, onClick: () -> Unit) = Style.icon(ctx, icon, Style.BLUE).apply {
         contentDescription = desc
-        scaleType = ImageView.ScaleType.CENTER
-        background = RippleDrawable(
-            ColorStateList.valueOf(0x40FFFFFF),
-            LiquidGlassDrawable(ctx.dp(23).toFloat(), 0x26FFFFFF, ctx.dp(1).toFloat() * 1.5f), null
-        )
+        setPaddingRelative(ctx.dp(8), ctx.dp(9), ctx.dp(18), ctx.dp(9))
         isClickable = true
         isFocusable = true
         setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             onClick()
         }
-        Glass.pressEffect(this, 0.9f)
+        Style.pressEffect(this)
     }
 
-    /** Glas-Pille „‹ Zurück“ */
-    fun backButton(ctx: Context, onClick: () -> Unit): LinearLayout = LinearLayout(ctx).apply {
+    /** „‹ Zurück“ in Blau */
+    private fun backButton(ctx: Context, onClick: () -> Unit): LinearLayout = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPaddingRelative(ctx.dp(10), ctx.dp(10), ctx.dp(18), ctx.dp(10))
-        background = RippleDrawable(
-            ColorStateList.valueOf(0x40FFFFFF),
-            LiquidGlassDrawable(ctx.dp(22).toFloat(), 0x26FFFFFF, ctx.dp(1).toFloat() * 1.5f), null
-        )
-        addView(ImageView(ctx).apply {
-            setImageResource(R.drawable.ic_back)
+        setPaddingRelative(ctx.dp(9), 0, ctx.dp(16), 0)
+        addView(Style.icon(ctx, R.drawable.ic_back, Style.BLUE).apply {
             if (L.isRtl(ctx)) scaleX = -1f // Pfeil zeigt bei RTL nach rechts
-        })
-        addView(Glass.label(ctx, L.of(ctx).back, 16f, Glass.TEXT).apply {
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setPaddingRelative(ctx.dp(4), 0, 0, 0)
-        })
+        }, LinearLayout.LayoutParams(ctx.dp(12), ctx.dp(21)))
+        addView(Style.label(ctx, L.of(ctx).back, 17f, Style.BLUE).apply { maxLines = 1 },
+            LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dp(5) })
         isClickable = true
         isFocusable = true
         contentDescription = L.of(ctx).back
         setOnClickListener { onClick() }
-        Glass.pressEffect(this, 0.94f)
+        Style.pressEffect(this)
     }
 
-    /** Schieberegler im Glas-Look */
+    /** Schieberegler: schmale Leiste, runder weißer Knopf */
     fun slider(ctx: Context, max: Int, progress: Int, onChange: (Int, Boolean) -> Unit): SeekBar = SeekBar(ctx).apply {
+        val h = ctx.dp(4)
+        val fill = ClipDrawable(Style.round(ctx, 2, Style.BLUE), Gravity.LEFT, ClipDrawable.HORIZONTAL)
+        progressDrawable = LayerDrawable(arrayOf(Style.round(ctx, 2, Style.FILL), fill)).apply {
+            setId(0, android.R.id.background)
+            setId(1, android.R.id.progress)
+            for (i in 0..1) {
+                setLayerHeight(i, h)
+                setLayerGravity(i, Gravity.CENTER_VERTICAL or Gravity.FILL_HORIZONTAL)
+            }
+        }
+        thumb = KnobDrawable(ctx)
+        thumbOffset = ctx.dp(KnobDrawable.AIR)
+        splitTrack = false
+        background = null
+        setPadding(ctx.dp(16), 0, ctx.dp(16), 0)
+        minimumHeight = ctx.dp(44)
+        // Bei RTL gespiegelt (Zeichnung und Berührung)
+        layoutDirection = View.LAYOUT_DIRECTION_LTR
+        if (L.isRtl(ctx)) scaleX = -1f
         this.max = max
         this.progress = progress
-        progressTintList = ColorStateList.valueOf(Glass.ACCENT)
-        progressBackgroundTintList = ColorStateList.valueOf(0x55FFFFFF)
-        thumb = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(Color.WHITE)
-            setStroke(ctx.dp(1).coerceAtLeast(1), 0x33000000)
-            setSize(ctx.dp(26), ctx.dp(26))
-        }
-        splitTrack = false
-        setPadding(ctx.dp(14), ctx.dp(12), ctx.dp(14), ctx.dp(12))
         setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
                 if (fromUser) sb?.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -243,35 +363,48 @@ object Ui {
         })
     }
 
-    /** Glas-Meldung, die federnd von oben hereinfällt und nach ein paar Sekunden verschwindet */
+    private class KnobDrawable(ctx: Context) : Drawable() {
+        private val paint = knobPaint(ctx)
+        private val size = ctx.dp(28 + 2 * AIR)
+        private val rad = ctx.dp(14).toFloat()
+        override fun getIntrinsicWidth() = size
+        override fun getIntrinsicHeight() = size
+        override fun draw(c: Canvas) = c.drawCircle(bounds.exactCenterX(), bounds.exactCenterY(), rad, paint)
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(colorFilter: ColorFilter?) {}
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+        companion object {
+            const val AIR = 6
+        }
+    }
+
+    /** Kurze Meldung unten, gleitet herein und verschwindet nach ein paar Sekunden */
+    @Suppress("DEPRECATION")
     fun showBanner(frame: FrameLayout, msg: String, durationMs: Long = 2800L) {
         val ctx = frame.context
         val bannerTag = "banner"
         frame.findViewWithTag<View>(bannerTag)?.let { frame.removeView(it) }
-        val tv = TextView(ctx).apply {
+        val tv: TextView = Style.label(ctx, msg, 15f, Color.WHITE, Style.Weight.MEDIUM).apply {
             tag = bannerTag
-            text = msg
-            textSize = 15f
-            setTextColor(Glass.TEXT)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setPadding(ctx.dp(20), ctx.dp(15), ctx.dp(20), ctx.dp(15))
-            setShadowLayer(ctx.dp(3).toFloat(), 0f, ctx.dp(1).toFloat(), 0x73000000)
-            background = LiquidGlassDrawable(ctx.dp(24).toFloat(), 0xD9141A2A.toInt(), ctx.dp(1).toFloat() * 1.5f)
-            elevation = ctx.dp(12).toFloat()
+            gravity = Gravity.CENTER
+            setLineSpacing(0f, 1.1f)
+            setPadding(ctx.dp(20), ctx.dp(13), ctx.dp(20), ctx.dp(13))
+            background = Style.round(ctx, 22, if (Style.dark) 0xF23A3A3C.toInt() else 0xE61C1C1E.toInt())
         }
-        val params = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP
-        ).apply { setMargins(ctx.dp(16), ctx.dp(44), ctx.dp(16), 0) }
-        frame.addView(tv, params)
+        val bottom = frame.rootWindowInsets?.systemWindowInsetBottom ?: 0
+        frame.addView(tv, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            setMargins(ctx.dp(24), ctx.dp(24), ctx.dp(24), bottom + ctx.dp(24))
+        })
+        tv.announceForAccessibility(msg)
+        val off = ctx.dp(20).toFloat()
         tv.alpha = 0f
-        tv.translationY = -ctx.dp(44).toFloat()
-        tv.scaleX = 0.92f
-        tv.scaleY = 0.92f
-        tv.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
-            .setDuration(520).setInterpolator(OvershootInterpolator(1.2f)).start()
+        tv.translationY = off
+        tv.animate().alpha(1f).translationY(0f).setDuration(260)
+            .setInterpolator(DecelerateInterpolator(1.6f)).start()
         tv.postDelayed({
-            tv.animate().alpha(0f).translationY(-ctx.dp(30).toFloat()).setDuration(220)
-                .setInterpolator(AccelerateInterpolator())
+            tv.animate().alpha(0f).translationY(off).setDuration(220)
                 .withEndAction { frame.removeView(tv) }.start()
         }, durationMs)
     }

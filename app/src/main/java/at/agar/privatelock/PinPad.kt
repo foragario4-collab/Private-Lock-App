@@ -1,16 +1,16 @@
 package at.agar.privatelock
 
 import android.content.Context
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Eigenes Ziffernfeld im Glas-Look (statt der Handy-Tastatur).
+ * Eigenes Ziffernfeld (statt der Handy-Tastatur).
  * Zeigt die Eingabe als Punkte. Ist [autoLength] > 0, wird automatisch geprüft,
  * sobald so viele Ziffern eingegeben sind – sonst mit der ✓-Taste.
  */
@@ -27,10 +27,7 @@ class PinPad(ctx: Context, var autoLength: Int, private val onSubmit: (String) -
         // Ziffernfeld immer von links nach rechts, auch bei Arabisch/Hebräisch
         layoutDirection = View.LAYOUT_DIRECTION_LTR
 
-        title = Glass.label(ctx, "", 17f, Glass.TEXT).apply {
-            gravity = Gravity.CENTER
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        }
+        title = Style.label(ctx, "", 17f, Style.SUB).apply { gravity = Gravity.CENTER }
         addView(title, wrap())
 
         dots = LinearLayout(ctx).apply {
@@ -39,7 +36,7 @@ class PinPad(ctx: Context, var autoLength: Int, private val onSubmit: (String) -
         }
         addView(dots, LayoutParams(LayoutParams.WRAP_CONTENT, ctx.dp(22)).apply { topMargin = ctx.dp(18) })
 
-        error = Glass.label(ctx, "", 14f, Glass.RED).apply {
+        error = Style.label(ctx, "", 14f, Style.RED).apply {
             gravity = Gravity.CENTER
             minLines = 1
         }
@@ -61,24 +58,33 @@ class PinPad(ctx: Context, var autoLength: Int, private val onSubmit: (String) -
                     if (j > 0) leftMargin = ctx.dp(22)
                 })
             }
-            addView(line, wrap().apply { topMargin = if (i == 0) ctx.dp(14) else ctx.dp(14) })
+            addView(line, wrap().apply { topMargin = ctx.dp(14) })
         }
         refresh()
     }
 
     private fun wrap() = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
 
-    private fun key(ctx: Context, k: String): TextView = TextView(ctx).apply {
-        text = k
-        gravity = Gravity.CENTER
-        setTextColor(Glass.TEXT)
-        textSize = if (k.length == 1 && k[0].isDigit()) 30f else 24f
-        typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-        background = if (k[0].isDigit()) {
-            LiquidGlassDrawable(ctx.dp(37).toFloat(), 0x1FFFFFFF, ctx.dp(1).toFloat() * 1.5f)
-        } else {
-            null // ✓ und ⌫ ohne Glas, wie beim iPhone
+    private fun key(ctx: Context, k: String): View {
+        val v: View = when (k) {
+            "✓" -> Style.icon(ctx, R.drawable.ic_check, Style.BLUE)
+            "⌫" -> Style.icon(ctx, R.drawable.ic_backspace, Style.TEXT)
+            else -> Style.label(ctx, k, 30f).apply {
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (Style.dark) Style.FILL else Style.CARD)
+                }
+            }
         }
+        if (v is ImageView) {
+            val p = ctx.dp(23)
+            v.setPadding(p, p, p, p)
+        }
+        return keyActions(v, k)
+    }
+
+    private fun keyActions(v: View, k: String): View = v.apply {
         contentDescription = when (k) {
             "✓" -> "OK"
             "⌫" -> "Delete"
@@ -94,7 +100,7 @@ class PinPad(ctx: Context, var autoLength: Int, private val onSubmit: (String) -
                 else -> press(k[0])
             }
         }
-        Glass.pressEffect(this, 0.88f)
+        Style.pressEffect(this)
     }
 
     private fun press(c: Char) {
@@ -140,8 +146,8 @@ class PinPad(ctx: Context, var autoLength: Int, private val onSubmit: (String) -
             val d = View(context).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    if (filled) setColor(Glass.TEXT) else setColor(0x00000000)
-                    setStroke(context.dp(1).coerceAtLeast(2), 0xCCFFFFFF.toInt())
+                    setColor(if (filled) Style.TEXT else 0x00000000)
+                    setStroke(context.dp(1).coerceAtLeast(2), if (filled) Style.TEXT else Style.SUB)
                 }
             }
             dots.addView(d, LayoutParams(context.dp(14), context.dp(14)).apply {

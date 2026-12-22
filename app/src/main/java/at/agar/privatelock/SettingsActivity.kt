@@ -2,7 +2,6 @@ package at.agar.privatelock
 
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -26,49 +25,36 @@ class SettingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         t = L.of(this)
         Ui.edgeToEdge(this)
-        val s = Ui.screen(this)
+        val s = Ui.screen(this, t.settings, onBack = { finish() })
         frame = s.frame
         val root = s.root
 
-        root.addView(Ui.backButton(this) { finish() }, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
-        root.addView(Glass.label(this, t.settings, 32f, Glass.TEXT, bold = true).apply {
-            letterSpacing = -0.02f
-        }, Ui.lp(dp(14)))
-
         // Sprache
-        root.addView(Ui.section(this, t.secLanguage), Ui.lp(dp(26)))
-        val langCard = Ui.card(this, 2)
+        val langCard = Ui.card(this)
         langCard.addView(Ui.navRow(this, t.languageTitle, null, currentLangName()) { chooseLanguage() })
-        root.addView(langCard, Ui.lp(dp(8)))
+        root.addView(langCard, Ui.lp(dp(18)))
 
         // Erkennung
-        root.addView(Ui.section(this, t.secDetection), Ui.lp(dp(26)))
-        val detect = Ui.card(this, 2)
+        val detect = Ui.card(this)
         detect.addView(flagRow(Flag.SMART, t.smartTitle, t.smartSub).view)
         detect.addView(Ui.separator(this))
         detect.addView(flagRow(Flag.FALL, t.fallTitle, t.fallSub).view)
-        detect.addView(Ui.separator(this))
-        detect.addView(Ui.segmentRow(
-            this, t.delayTitle, t.delaySub,
-            listOf(t.delayNow, t.delayShort, t.delayLong), Prefs.DELAYS.indexOf(Prefs.delay(this)).coerceAtLeast(0)
-        ) { i -> Prefs.setDelay(this, Prefs.DELAYS[i]) })
-        root.addView(detect, Ui.lp(dp(8)))
+        Ui.addSection(root, t.secDetection, detect)
+        Ui.addSection(root, t.delayTitle, Segmented(
+            this, listOf(t.delayNow, t.delayShort, t.delayLong), Prefs.DELAYS.indexOf(Prefs.delay(this)).coerceAtLeast(0)
+        ) { i -> Prefs.setDelay(this, Prefs.DELAYS[i]) }, t.delaySub)
 
         // Beim Sperren
-        root.addView(Ui.section(this, t.secOnLock), Ui.lp(dp(26)))
-        val onLock = Ui.card(this, 2)
+        val onLock = Ui.card(this)
         onLock.addView(flagRow(Flag.VIBRATE, t.vibrateTitle, t.vibrateSub).view)
         onLock.addView(Ui.separator(this))
         onLock.addView(flagRow(Flag.ALARM, t.alarmTitle, t.alarmSub).view)
         onLock.addView(Ui.separator(this))
         onLock.addView(flagRow(Flag.NOTIFY, t.notifyTitle, t.notifySub).view)
-        root.addView(onLock, Ui.lp(dp(8)))
+        Ui.addSection(root, t.secOnLock, onLock)
 
         // Automatisch
-        root.addView(Ui.section(this, t.secAuto), Ui.lp(dp(26)))
-        val auto = Ui.card(this, 2)
+        val auto = Ui.card(this)
         auto.addView(flagRow(Flag.BOOT, t.bootTitle, t.bootSub).view)
         auto.addView(Ui.separator(this))
         val drive = Ui.switchRow(
@@ -84,24 +70,22 @@ class SettingsActivity : Activity() {
         auto.addView(flagRow(
             Flag.SCREEN_OFF, t.screenOffTitle, t.screenOffSub
         ).view)
-        root.addView(auto, Ui.lp(dp(8)))
+        Ui.addSection(root, t.secAuto, auto)
 
         // Berechtigungen (wird in onResume gefüllt)
-        root.addView(Ui.section(this, t.secPermissions), Ui.lp(dp(26)))
-        permCard = Ui.card(this, 2)
-        root.addView(permCard, Ui.lp(dp(8)))
+        permCard = Ui.card(this)
+        Ui.addSection(root, t.secPermissions, permCard)
 
         // Updates
-        root.addView(Ui.section(this, t.secUpdates), Ui.lp(dp(26)))
-        val upd = Ui.card(this, 2)
+        val upd = Ui.card(this)
         upd.addView(Ui.switchRow(this, t.updateAutoTitle, t.updateAutoSub, Prefs.on(this, Flag.UPDATE_AUTO)) { on ->
             Prefs.set(this, Flag.UPDATE_AUTO, on)
         }.view)
         upd.addView(Ui.separator(this))
-        upd.addView(Ui.navRow(this, t.updateCheck, "${t.version} ${appVersion()}", null) { manualUpdateCheck() })
-        root.addView(upd, Ui.lp(dp(8)))
+        upd.addView(Ui.actionRow(this, t.updateCheck) { manualUpdateCheck() })
+        Ui.addSection(root, t.secUpdates, upd)
 
-        root.addView(Glass.label(this, "Private Lock · ${t.version} ${appVersion()}", 12f).apply {
+        root.addView(Style.label(this, "Private Lock · ${t.version} ${appVersion()}", 13f, Style.SUB).apply {
             gravity = Gravity.CENTER
         }, Ui.lp(dp(28)))
 
@@ -124,7 +108,7 @@ class SettingsActivity : Activity() {
         val admin = Admin.isActive(this)
         permCard.addView(Ui.navRow(
             this, t.adminTitle, t.adminSub,
-            if (admin) t.granted else t.allow, if (admin) Glass.GREEN else Glass.ORANGE,
+            if (admin) t.granted else t.allow, if (admin) Style.SUB else Style.BLUE,
             onClick = if (admin) null else ({ requestAdmin() })
         ))
         permCard.addView(Ui.separator(this))
@@ -133,7 +117,7 @@ class SettingsActivity : Activity() {
         val ignoring = pm.isIgnoringBatteryOptimizations(packageName)
         permCard.addView(Ui.navRow(
             this, t.batteryTitle, t.batterySub,
-            if (ignoring) t.batteryDone else t.change, if (ignoring) Glass.GREEN else Glass.ORANGE
+            if (ignoring) t.batteryDone else t.change, if (ignoring) Style.SUB else Style.BLUE
         ) { openBatterySettings() })
 
         if (Build.VERSION.SDK_INT >= 33) {
@@ -141,17 +125,14 @@ class SettingsActivity : Activity() {
             permCard.addView(Ui.separator(this))
             permCard.addView(Ui.navRow(
                 this, t.notificationsTitle, t.notificationsSub,
-                if (granted) t.allowed else t.allow, if (granted) Glass.GREEN else Glass.ORANGE,
+                if (granted) t.allowed else t.allow, if (granted) Style.SUB else Style.BLUE,
                 onClick = if (granted) null else ({ openNotificationSettings() })
             ))
         }
 
         if (admin) {
             permCard.addView(Ui.separator(this))
-            permCard.addView(Ui.navRow(
-                this, t.uninstallTitle, t.uninstallSub,
-                null, danger = true
-            ) {
+            permCard.addView(Ui.actionRow(this, t.uninstallTitle, t.uninstallSub, Style.RED) {
                 Prefs.setActive(this, false)
                 LockService.stop(this)
                 Admin.remove(this)
@@ -166,13 +147,10 @@ class SettingsActivity : Activity() {
             if (isFinishing) return@checkNow
             when {
                 rel != null -> {
-                    val d = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                        .setTitle(t.secUpdates)
-                        .setMessage(String.format(t.updateAvailable, rel.version))
-                        .setPositiveButton(t.updateInstall) { _, _ -> Updater.install(this, frame, rel) }
-                        .setNegativeButton(t.cancel, null)
-                        .show()
-                    LockSetup.glassy(this, d)
+                    Dialogs.alert(this, t.secUpdates, String.format(t.updateAvailable, rel.version), listOf(
+                        Dialogs.Btn(t.updateInstall, strong = true) { Updater.install(this, frame, rel) },
+                        Dialogs.Btn(t.cancel)
+                    ))
                 }
                 failed -> Ui.showBanner(frame, t.updateFailed, 3500L)
                 else -> Ui.showBanner(frame, t.updateNone)
@@ -215,27 +193,20 @@ class SettingsActivity : Activity() {
 
     private fun currentLangName(): String {
         val chosen = Prefs.lang(this)
-        if (chosen == Prefs.LANG_AUTO) return t.languageAuto
+        if (chosen == Prefs.LANG_AUTO) return t.secAuto
         return L.LANGS.firstOrNull { it.first == chosen }?.second ?: t.languageAuto
     }
 
     private fun chooseLanguage() {
         val codes = listOf(Prefs.LANG_AUTO) + L.LANGS.map { it.first }
-        val names = (listOf(t.languageAuto) + L.LANGS.map { it.second }).toTypedArray()
+        val names = listOf(t.languageAuto) + L.LANGS.map { it.second }
         val current = codes.indexOf(Prefs.lang(this)).coerceAtLeast(0)
-        val d = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(t.languageTitle)
-            .setSingleChoiceItems(names, current) { dialog, which ->
-                dialog.dismiss()
-                if (codes[which] != Prefs.lang(this)) {
-                    Prefs.setLang(this, codes[which])
-                    recreate()
-                }
+        Dialogs.choose(this, t.languageTitle, names, current, t.cancel) { which ->
+            if (codes[which] != Prefs.lang(this)) {
+                Prefs.setLang(this, codes[which])
+                recreate()
             }
-            .show()
-        d.window?.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(
-            LiquidGlassDrawable(dp(28).toFloat(), 0xF2141A2A.toInt(), dp(1).toFloat() * 1.5f), dp(16)
-        ))
+        }
     }
 
     // ---------------------------------------------------------------- Bluetooth für den Fahrmodus

@@ -2,13 +2,13 @@ package at.agar.privatelock
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
-import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -33,29 +33,29 @@ class AppPickerActivity : Activity() {
         super.onCreate(savedInstanceState)
         t = L.of(this)
         Ui.edgeToEdge(this)
-        val s = Ui.screen(this)
+        val s = Ui.screen(this, t.chooseApps, onBack = { finish() })
         frame = s.frame
         val root = s.root
+        root.addView(Style.label(this, t.chooseAppsSub, 15f, Style.SUB).apply {
+            setLineSpacing(0f, 1.1f)
+            setPaddingRelative(dp(4), 0, dp(4), 0)
+        }, Ui.lp(dp(4)))
 
-        root.addView(Ui.backButton(this) { finish() }, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
-        root.addView(Glass.label(this, t.chooseApps, 32f, Glass.TEXT, bold = true).apply {
-            letterSpacing = -0.02f
-        }, Ui.lp(dp(14)))
-        root.addView(Glass.label(this, t.chooseAppsSub, 14f), Ui.lp(dp(4)))
-
-        val search = Glass.input(this, "🔍  " + t.searchApps, true)
+        val search = Style.search(this, t.searchApps)
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(e: Editable?) = filter(e?.toString() ?: "")
         })
-        root.addView(search, Ui.lp(dp(18)))
+        root.addView(search, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42)).apply { topMargin = dp(16) })
 
-        list = Ui.card(this, 2)
-        root.addView(list, Ui.lp(dp(12)))
-        list.addView(ProgressBar(this).apply { isIndeterminate = true }, LinearLayout.LayoutParams(
+        list = Ui.card(this)
+        root.addView(list, Ui.lp(dp(16)))
+        list.addView(ProgressBar(this).apply {
+            isIndeterminate = true
+            indeterminateTintList = ColorStateList.valueOf(Style.SUB)
+            setPadding(0, dp(24), 0, dp(24))
+        }, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(80)
         ))
 
@@ -102,25 +102,22 @@ class AppPickerActivity : Activity() {
         list.removeAllViews()
         rows.clear()
         apps.forEachIndexed { idx, app ->
-            if (idx > 0) list.addView(Ui.separator(this))
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(60)
-                setPadding(0, dp(8), 0, dp(8))
+            if (idx > 0) list.addView(Ui.separator(this, 66))
+            val row = Ui.row(this).apply {
+                minimumHeight = dp(56)
+                setPaddingRelative(dp(16), dp(9), dp(16), dp(9))
             }
             row.addView(ImageView(this).apply {
                 setImageDrawable(app.icon)
                 scaleType = ImageView.ScaleType.FIT_CENTER
-            }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(14) })
-            row.addView(Glass.label(this, app.label, 16.5f, Glass.TEXT).apply { maxLines = 2 },
+            }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(14) })
+            row.addView(Style.label(this, app.label, 17f).apply { maxLines = 2 },
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            val sw = GlassSwitch(this)
+            val sw = IosSwitch(this)
             sw.setOn(AppLock.isSelected(this, app.pkg))
             sw.onChange = { on -> toggle(app.pkg, on, sw) }
-            row.addView(sw, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = dp(12) })
+            sw.contentDescription = app.label
+            Ui.addSwitch(row, sw)
             row.isClickable = true
             row.setOnClickListener { sw.setOn(!sw.isChecked, animate = true, fromUser = true) }
             list.addView(row)
@@ -128,7 +125,7 @@ class AppPickerActivity : Activity() {
         }
     }
 
-    private fun toggle(pkg: String, on: Boolean, sw: GlassSwitch) {
+    private fun toggle(pkg: String, on: Boolean, sw: IosSwitch) {
         Feedback.vibrate(this, 15)
         if (!on) {
             AppLock.setSelected(this, pkg, false)
