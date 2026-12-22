@@ -1,49 +1,26 @@
-name: APK bauen
-
+name: Design pruefen
 on:
   push:
-  workflow_dispatch:
-
+    branches: [design-check]
 permissions:
   contents: write
-
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
+        with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
-
-      - name: APK bauen
-        run: gradle assembleDebug --no-daemon
-
-      - name: Version auslesen
-        id: version
-        run: echo "name=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
-
-      - name: APK umbenennen
-        run: cp app/build/outputs/apk/debug/app-debug.apk "PrivateLock-${{ steps.version.outputs.name }}.apk"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PrivateLock-APK
-          path: PrivateLock-*.apk
-
-      - name: Release erstellen
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.version.outputs.name }}-${{ github.run_number }}
-          name: Private Lock ${{ steps.version.outputs.name }} (Build ${{ github.run_number }})
-          body: |
-            Neue Version von Private Lock.
-            Herunterladen: unten bei „Assets“ auf die .apk tippen und installieren.
-          files: PrivateLock-*.apk
-          make_latest: true
+        with: { gradle-version: "8.9" }
+      - name: Kompilieren und Bilder
+        run: |
+          set -o pipefail
+          mkdir -p shots
+          gradle assembleDebug testDebugUnitTest --no-daemon 2>&1 | tee shots/log.txt
+      - name: Bilder ablegen
+        if: always()
+        run: |
+          cp -r app/build/reports/tests shots/ 2>/dev/null || true
+          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git add -f shots && git commit -qm "shots [skip ci]" && git push -q
