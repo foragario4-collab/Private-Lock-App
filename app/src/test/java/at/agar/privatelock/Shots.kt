@@ -103,4 +103,28 @@ class Shots {
         c.pause().stop()
         check(!AppLock.selfUnlocked) { "nach Verlassen noch offen" }
     }
+
+    /** Fenster „Deinstallieren?“ von außen muss gesperrt werden, unser eigenes Update nicht */
+    @Test fun uninstallNeedsUnlock() {
+        prep("de")
+        AppLock.setPin(ctx, "1234"); AppLock.setMethod(ctx, AppLock.METHOD_PIN)
+        val s = Robolectric.setupService(AppLockService::class.java)
+        val inst = "com.google.android.packageinstaller"
+        fun ev(p: String) {
+            val e = android.view.accessibility.AccessibilityEvent.obtain(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+            e.packageName = p; e.className = "android.app.AlertDialog"
+            s.onAccessibilityEvent(e)
+        }
+        fun started() = shadowOf(s).nextStartedActivity?.getStringExtra(LockActivity.EXTRA_PKG)
+        ev("x.launcher"); check(started() == null)
+        ev(inst); check(started() == inst) { "Deinstallieren nicht gesperrt" }
+        AppLock.markUnlocked(ctx, inst)
+        ev(inst); check(started() == null) { "nach Entsperren wieder gesperrt" }
+        ev("x.launcher"); check(started() == null)
+        ev(inst); check(started() == inst) { "zweites Mal nicht gesperrt" }
+        ev("x.launcher")
+        AppLock.ownUpdateUntil = android.os.SystemClock.elapsedRealtime() + 1000
+        ev(inst); check(started() == null) { "eigenes Update gesperrt" }
+        AppLock.ownUpdateUntil = 0
+    }
 }

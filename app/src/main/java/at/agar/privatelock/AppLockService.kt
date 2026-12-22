@@ -50,6 +50,8 @@ class AppLockService : AccessibilityService() {
         if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = e.packageName?.toString() ?: return
         if (pkg in ignore) return
+        // Installieren/Deinstallieren: nur beachten, wenn es gerade gesperrt werden muss
+        if (pkg in AppLock.INSTALLERS && pkg != current && !AppLock.needsLock(this, pkg)) return
         // Unser eigener Sperrbildschirm
         if (pkg == packageName && e.className?.toString() == LockActivity::class.java.name) return
         // Code-Eingabe des Systems, während unser Sperrbildschirm offen ist
@@ -100,9 +102,7 @@ class AppLockService : AccessibilityService() {
             "android",
             "com.android.systemui",
             "com.android.permissioncontroller",
-            "com.google.android.permissioncontroller",
-            "com.android.packageinstaller",
-            "com.google.android.packageinstaller"
+            "com.google.android.permissioncontroller"
         )
         try {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager

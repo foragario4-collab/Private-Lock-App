@@ -174,6 +174,7 @@ class UpdateReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirm = confirmIntent(intent) ?: return
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                AppLock.ownUpdateUntil = android.os.SystemClock.elapsedRealtime() + 30_000L
                 try {
                     context.startActivity(confirm)
                 } catch (_: Exception) {
