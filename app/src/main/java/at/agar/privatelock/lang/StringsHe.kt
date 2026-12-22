@@ -154,5 +154,7 @@ internal val STR_HE = Strings(
     diagService = "השומר (נגישות) פועל",
     diagScreenLock = "נעילת המסך בטלפון",
     diagBiometric = "טביעת אצבע מוגדרת",
+    protFull = "הגנה מלאה",
+    protOpen = "הגנה חלקית",
     testOk = "הבדיקה הצליחה – הנעילה עובדת"
 )

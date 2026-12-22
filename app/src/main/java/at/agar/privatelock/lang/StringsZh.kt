@@ -154,5 +154,7 @@ internal val STR_ZH = Strings(
     diagService = "守护（无障碍）正在运行",
     diagScreenLock = "手机屏幕锁",
     diagBiometric = "已设置指纹",
+    protFull = "保护完整",
+    protOpen = "保护不完整",
     testOk = "测试成功——锁定正常工作"
 )

@@ -154,5 +154,7 @@ internal val STR_HR = Strings(
     diagService = "Čuvar (pristupačnost) radi",
     diagScreenLock = "Zaključavanje zaslona mobitela",
     diagBiometric = "Otisak prsta postavljen",
+    protFull = "Zaštita potpuna",
+    protOpen = "Zaštita nepotpuna",
     testOk = "Test uspješan – zaključavanje radi"
 )

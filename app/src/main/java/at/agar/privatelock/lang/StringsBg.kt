@@ -154,5 +154,7 @@ internal val STR_BG = Strings(
     diagService = "Пазачът (достъпност) работи",
     diagScreenLock = "Заключване на екрана",
     diagBiometric = "Пръстов отпечатък е настроен",
+    protFull = "Пълна защита",
+    protOpen = "Непълна защита",
     testOk = "Тестът успя – заключването работи"
 )

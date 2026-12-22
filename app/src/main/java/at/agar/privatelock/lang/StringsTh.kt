@@ -154,5 +154,7 @@ internal val STR_TH = Strings(
     diagService = "ตัวเฝ้า (การช่วยเหลือพิเศษ) ทำงานอยู่",
     diagScreenLock = "ล็อกหน้าจอโทรศัพท์",
     diagBiometric = "ตั้งค่าลายนิ้วมือแล้ว",
+    protFull = "การป้องกันครบถ้วน",
+    protOpen = "การป้องกันยังไม่ครบ",
     testOk = "ทดสอบสำเร็จ – การล็อกใช้งานได้"
 )

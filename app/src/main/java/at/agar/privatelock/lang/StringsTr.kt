@@ -154,5 +154,7 @@ internal val STR_TR = Strings(
     diagService = "Bekçi (erişilebilirlik) çalışıyor",
     diagScreenLock = "Telefonun ekran kilidi",
     diagBiometric = "Parmak izi ayarlı",
+    protFull = "Tam koruma",
+    protOpen = "Eksik koruma",
     testOk = "Test başarılı – kilit çalışıyor"
 )

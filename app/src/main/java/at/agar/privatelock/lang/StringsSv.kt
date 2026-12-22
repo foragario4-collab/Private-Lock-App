@@ -154,5 +154,7 @@ internal val STR_SV = Strings(
     diagService = "Vakt (tillgänglighet) körs",
     diagScreenLock = "Telefonens skärmlås",
     diagBiometric = "Fingeravtryck inställt",
+    protFull = "Fullständigt skydd",
+    protOpen = "Ofullständigt skydd",
     testOk = "Testet lyckades – låset fungerar"
 )

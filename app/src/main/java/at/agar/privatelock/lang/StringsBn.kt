@@ -154,5 +154,7 @@ internal val STR_BN = Strings(
     diagService = "পাহারাদার (অ্যাক্সেসিবিলিটি) চলছে",
     diagScreenLock = "ফোনের স্ক্রিন লক",
     diagBiometric = "আঙুলের ছাপ সেট আছে",
+    protFull = "সুরক্ষা সম্পূর্ণ",
+    protOpen = "সুরক্ষা অসম্পূর্ণ",
     testOk = "পরীক্ষা সফল – লক কাজ করছে"
 )

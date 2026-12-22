@@ -154,5 +154,7 @@ internal val STR_PT = Strings(
     diagService = "Vigilante (acessibilidade) ativo",
     diagScreenLock = "Bloqueio de ecrã do telemóvel",
     diagBiometric = "Impressão digital configurada",
+    protFull = "Proteção completa",
+    protOpen = "Proteção incompleta",
     testOk = "Teste concluído – o bloqueio funciona"
 )

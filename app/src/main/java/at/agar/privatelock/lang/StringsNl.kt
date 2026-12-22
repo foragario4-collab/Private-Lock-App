@@ -154,5 +154,7 @@ internal val STR_NL = Strings(
     diagService = "Bewaker (toegankelijkheid) actief",
     diagScreenLock = "Schermvergrendeling van de telefoon",
     diagBiometric = "Vingerafdruk ingesteld",
+    protFull = "Volledig beschermd",
+    protOpen = "Bescherming onvolledig",
     testOk = "Test geslaagd – de vergrendeling werkt"
 )

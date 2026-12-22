@@ -154,5 +154,7 @@ internal val STR_KO = Strings(
     diagService = "감시(접근성) 실행 중",
     diagScreenLock = "휴대폰 화면 잠금",
     diagBiometric = "지문 설정됨",
+    protFull = "보호 완료",
+    protOpen = "보호 미완료",
     testOk = "테스트 성공 – 잠금이 작동해요"
 )

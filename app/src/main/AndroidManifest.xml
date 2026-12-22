@@ -25,6 +25,7 @@
     </queries>
 
     <application
+        android:name=".App"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -62,6 +63,7 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:taskAffinity="at.agar.privatelock.applock"
+            android:theme="@style/Theme.Lock"
             android:windowSoftInputMode="stateAlwaysHidden" />
 
         <!-- Bedienungshilfe: erkennt, welche App geöffnet wird -->

@@ -105,7 +105,7 @@ class LockService : Service(), SensorEventListener {
             Feedback.vibrate(this, 40)
             return if (Prefs.active(this)) START_STICKY else START_NOT_STICKY
         }
-        if (intent?.action == ACTION_STOP) {
+        if (intent?.action == ACTION_STOP && !AppLock.guarded(this)) {
             Prefs.setActive(this, false)
             stopSelf()
             return START_NOT_STICKY
@@ -317,7 +317,11 @@ class LockService : Service(), SensorEventListener {
         val s = L.of(this)
         val mode = Prefs.effectiveMode(this)
         val modeText = if (Prefs.drivingByCar(this)) s.modeDriveCar else Prefs.modeName(this, mode)
-        val stop = PendingIntent.getService(
+        // Ausschalten nur nach dem Entsperren (öffnet dafür die App)
+        val stop = if (AppLock.guarded(this)) PendingIntent.getActivity(
+            this, 3, MainActivity.turnOffIntent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        ) else PendingIntent.getService(
             this, 1, Intent(this, LockService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )

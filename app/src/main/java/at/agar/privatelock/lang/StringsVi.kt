@@ -154,5 +154,7 @@ internal val STR_VI = Strings(
     diagService = "Bảo vệ (hỗ trợ tiếp cận) đang chạy",
     diagScreenLock = "Khóa màn hình điện thoại",
     diagBiometric = "Đã thiết lập vân tay",
+    protFull = "Bảo vệ đầy đủ",
+    protOpen = "Bảo vệ chưa đầy đủ",
     testOk = "Thử thành công – khóa hoạt động"
 )

@@ -154,5 +154,7 @@ internal val STR_EL = Strings(
     diagService = "Φύλακας (προσβασιμότητα) σε λειτουργία",
     diagScreenLock = "Κλείδωμα οθόνης κινητού",
     diagBiometric = "Αποτύπωμα ρυθμισμένο",
+    protFull = "Πλήρης προστασία",
+    protOpen = "Ελλιπής προστασία",
     testOk = "Η δοκιμή πέτυχε – το κλείδωμα λειτουργεί"
 )

@@ -154,5 +154,7 @@ internal val STR_HI = Strings(
     diagService = "पहरेदार (सुलभता) चल रहा है",
     diagScreenLock = "फ़ोन का स्क्रीन लॉक",
     diagBiometric = "फ़िंगरप्रिंट सेट है",
+    protFull = "सुरक्षा पूरी",
+    protOpen = "सुरक्षा अधूरी",
     testOk = "जाँच सफल – लॉक काम कर रहा है"
 )

@@ -154,5 +154,7 @@ internal val STR_RO = Strings(
     diagService = "Paznic (accesibilitate) activ",
     diagScreenLock = "Blocarea ecranului telefonului",
     diagBiometric = "Amprentă configurată",
+    protFull = "Protecție completă",
+    protOpen = "Protecție incompletă",
     testOk = "Test reușit – blocarea funcționează"
 )

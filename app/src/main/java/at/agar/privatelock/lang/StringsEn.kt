@@ -154,5 +154,7 @@ internal val STR_EN = Strings(
     diagService = "Guard (accessibility) running",
     diagScreenLock = "Screen lock on the phone",
     diagBiometric = "Fingerprint set up",
+    protFull = "Fully protected",
+    protOpen = "Protection incomplete",
     testOk = "Test passed – the lock works"
 )

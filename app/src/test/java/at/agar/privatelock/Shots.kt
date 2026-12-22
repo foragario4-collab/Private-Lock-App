@@ -78,4 +78,29 @@ class Shots {
     @Test @Config(qualifiers = "w411dp-h900dp-xhdpi") fun l() = lock("de")
     @Test @Config(qualifiers = "w411dp-h900dp-night-xhdpi") fun d() = lock("dark")
     @Test @Config(qualifiers = "w360dp-h600dp-xhdpi") fun k() = lock("klein")
+
+    private fun prot(lang: String, tag: String) {
+        prep(lang)
+        save(open(AppLockActivity::class.java).window.decorView, "prot-$tag")
+        save(open(MainActivity::class.java).window.decorView, "main-$tag")
+    }
+    @Test @Config(qualifiers = "w393dp-h1700dp-xhdpi") fun p1() = prot("de", "de")
+    @Test @Config(qualifiers = "w393dp-h1700dp-xhdpi") fun p2() = prot("ar", "ar")
+
+    /** Ausschalten aus der Benachrichtigung darf erst nach dem Entsperren wirken */
+    @Test fun turnOffNeedsUnlock() {
+        prep("de")
+        AppLock.setPin(ctx, "1234"); AppLock.setMethod(ctx, AppLock.METHOD_PIN)
+        Prefs.setActive(ctx, true)
+        AppLock.selfUnlocked = true
+        val c = Robolectric.buildActivity(MainActivity::class.java, MainActivity.turnOffIntent(ctx)).setup()
+        check(Prefs.active(ctx)) { "Schutz ohne Entsperren aus" }
+        val next = shadowOf(c.get()).nextStartedActivity
+        check(next?.component?.className == LockActivity::class.java.name) { "kein Sperrbildschirm: $next" }
+        AppLock.markUnlocked(ctx, ctx.packageName)
+        c.pause().resume(); idle()
+        check(!Prefs.active(ctx)) { "nach Entsperren nicht aus" }
+        c.pause().stop()
+        check(!AppLock.selfUnlocked) { "nach Verlassen noch offen" }
+    }
 }

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 
 /** Einstellungen der App-Sperre */
 class AppLockActivity : Activity() {
@@ -33,14 +34,8 @@ class AppLockActivity : Activity() {
         frame = s.frame
         val root = s.root
 
-        // Bedienungshilfe nötig?
         val acc = AppLockService.isEnabled(this)
-        if (!acc) {
-            val warn = Ui.card(this)
-            warn.addView(Ui.navRow(this, t.accTitle, t.accSub, t.allow, Style.BLUE,
-                Style.tile(this, R.drawable.ic_alert, Style.ORANGE)) { askAccessibility() })
-            root.addView(warn, Ui.lp(dp(18)))
-        }
+        root.addView(protectionCard(), Ui.lp(dp(18)))
 
         // Apps
         val n = AppLock.selected(this).size
@@ -78,7 +73,10 @@ class AppLockActivity : Activity() {
         Ui.addSection(root, t.whenTitle, Segmented(
             this, listOf(t.whenAlways, t.whenTheft),
             AppLock.WHENS.indexOf(AppLock.whenMode(this)).coerceAtLeast(0)
-        ) { i -> AppLock.setWhenMode(this, AppLock.WHENS[i]) }, t.whenSub)
+        ) { i ->
+            AppLock.setWhenMode(this, AppLock.WHENS[i])
+            frame.postDelayed({ if (!isFinishing) build() }, 280L) // Anzeige oben mitziehen
+        }, t.whenSub)
         Ui.addSection(root, t.relockTitle, Segmented(
             this, listOf(t.delayNow, t.relockMinute, t.relockScreen),
             AppLock.RELOCKS.indexOf(AppLock.relock(this)).coerceAtLeast(0)
@@ -127,6 +125,7 @@ class AppLockActivity : Activity() {
                 }, onCancel = { selfRow.sw.setOn(false, animate = true) })
             } else {
                 AppLock.setProtectSelf(this, false)
+                frame.postDelayed({ if (!isFinishing) build() }, 280L)
             }
         }
         method.addView(selfRow.view)
@@ -147,6 +146,60 @@ class AppLockActivity : Activity() {
             Ui.animateIn(root)
             first = false
         }
+    }
+
+    // ---------------------------------------------------------------- Schutz vollständig?
+
+    /** Oben: ist alles dicht? Fehlt etwas, steht es darunter – Antippen führt direkt hin */
+    private fun protectionCard(): LinearLayout {
+        val missing = Protection.missing(this)
+        val total = Protection.values().size
+        val card = Ui.card(this)
+        card.addView(Ui.navRow(
+            this, if (missing.isEmpty()) t.protFull else t.protOpen, null, "${total - missing.size}/$total",
+            tile = if (missing.isEmpty()) Style.tile(this, R.drawable.ic_check, Style.GREEN)
+            else Style.tile(this, R.drawable.ic_alert, Style.ORANGE), onClick = null
+        ))
+        for (m in missing) {
+            card.addView(Ui.separator(this, 58))
+            val row = when (m) {
+                Protection.ADMIN -> missingRow(t.adminTitle, t.adminSub) {
+                    try {
+                        startActivity(Admin.requestIntent(this))
+                    } catch (_: Exception) {
+                        Ui.showBanner(frame, t.adminOpenFail)
+                    }
+                }
+                Protection.GUARD -> missingRow(t.accTitle, t.accSub) { askAccessibility() }
+                Protection.METHOD -> missingRow(t.methodTitle, t.setupMsg) { withMethod {} }
+                Protection.SELF -> missingRow(t.selfTitle, t.selfSub) {
+                    withMethod { AppLock.setProtectSelf(this, true) }
+                }
+                Protection.SETTINGS -> missingRow(Protection.settingsLabel(this), t.settingsHint) {
+                    withMethod { AppLock.setSelected(this, Protection.settingsPkg(this), true) }
+                }
+                Protection.ALWAYS -> missingRow("${t.whenTitle}: ${t.whenAlways}", t.whenSub) {
+                    AppLock.setWhenMode(this, AppLock.WHEN_ALWAYS)
+                    build()
+                }
+            }
+            card.addView(row)
+        }
+        return card
+    }
+
+    private fun missingRow(title: String, sub: String, onClick: () -> Unit) =
+        Ui.navRow(this, title, sub, null, onClick = onClick).apply {
+            setPaddingRelative(dp(58), paddingTop, paddingEnd, paddingBottom)
+        }
+
+    /** Erst eine Sperrmethode festlegen (falls noch keine da ist), dann einschalten */
+    private fun withMethod(then: () -> Unit) {
+        LockSetup.ensure(this, onReady = {
+            then()
+            AppLock.selfUnlocked = true // wir sind gerade hier drin
+            build()
+        })
     }
 
     // ---------------------------------------------------------------- Bedienungshilfe

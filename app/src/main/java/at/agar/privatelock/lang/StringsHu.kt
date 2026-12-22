@@ -154,5 +154,7 @@ internal val STR_HU = Strings(
     diagService = "Őr (kisegítő lehetőség) fut",
     diagScreenLock = "A telefon képernyőzára",
     diagBiometric = "Ujjlenyomat beállítva",
+    protFull = "Teljes védelem",
+    protOpen = "Hiányos védelem",
     testOk = "Sikeres teszt – a zár működik"
 )
