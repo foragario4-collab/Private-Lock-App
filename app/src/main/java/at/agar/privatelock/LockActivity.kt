@@ -12,15 +12,12 @@ import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.text.InputType
 import android.view.Gravity
-import android.view.KeyEvent
+import android.view.View
 import android.view.WindowManager
-import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
 
 /** Sperrbildschirm für eine geschützte App */
 class LockActivity : Activity() {
@@ -36,6 +33,8 @@ class LockActivity : Activity() {
     private var stopped = false
     private var triedFallback = false
     private var test = false
+    private var confirming = false    // Code-Seite des Handys ist offen (eigene Activity)
+    private var retry: View? = null   // "Entsperren / Abbrechen" ganz unten
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,9 +85,45 @@ class LockActivity : Activity() {
         handler.postDelayed({ if (!done && !stopped) systemAuth() }, 80L)
     }
 
+    /** "Entsperren / Abbrechen" nur zeigen, wenn gerade keine Abfrage des Handys offen ist */
+    internal fun showRetry(show: Boolean) {
+        val v = retry ?: return
+        v.animate().cancel()
+        if (show == (v.visibility == View.VISIBLE)) return
+        if (show) {
+            v.alpha = 0f
+            v.visibility = View.VISIBLE
+            v.animate().alpha(1f).setDuration(200).start()
+        } else {
+            v.visibility = View.INVISIBLE
+        }
+    }
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        userLeft = true
+        if (!confirming) userLeft = true
+    }
+
+    /**
+     * Home oder Übersicht geöffnet: Sperrbildschirm sofort ganz entfernen, damit er dort nicht als
+     * zweite App neben der geschützten App liegt. Die App bleibt gesperrt.
+     */
+    override fun onPause() {
+        super.onPause()
+        if (userLeft && !confirming && !done && !isFinishing) leave()
+    }
+
+    private fun leave() {
+        done = true
+        cancel?.cancel()
+        AppLock.authFinish()
+        close()
+    }
+
+    /** Schließen, ohne eine Karte in der Übersicht zu hinterlassen */
+    private fun close() {
+        finishAndRemoveTask()
+        noAnimation()
     }
 
     override fun onStart() {
@@ -101,7 +136,7 @@ class LockActivity : Activity() {
         done = true
         cancel?.cancel()
         AppLock.authReset()
-        finish()
+        close()
         AppLockService.instance?.recheckSoon()
     }
 
@@ -112,31 +147,56 @@ class LockActivity : Activity() {
         val root = s.root
         root.gravity = Gravity.CENTER_HORIZONTAL
         val pinMode = AppLock.usesPin(this)
-        root.setPadding(dp(24), if (pinMode) dp(36) else dp(96), dp(24), dp(24))
+        root.setPadding(dp(24), dp(24), dp(24), dp(12))
+        retry = null
 
+        // Nur die App selbst: Symbol und Name
+        root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         val icon = ImageView(this).apply {
             setImageDrawable(appIcon())
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        val iconSize = if (pinMode) dp(64) else dp(84)
+        val iconSize = if (pinMode) dp(64) else dp(88)
         root.addView(icon, LinearLayout.LayoutParams(iconSize, iconSize))
-        root.addView(Style.label(this, appLabel(), 28f, Style.TEXT, Style.Weight.DISPLAY).apply {
+        root.addView(Style.label(this, appLabel(), if (pinMode) 24f else 28f, Style.TEXT, Style.Weight.DISPLAY).apply {
             gravity = Gravity.CENTER
         }, Ui.lp(dp(16)))
-        val locked = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        locked.addView(Style.icon(this, R.drawable.ic_stat_lock, Style.SUB),
-            LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginEnd = dp(5) })
-        locked.addView(Style.label(this, t.lockedApp, 15f, Style.SUB))
-        root.addView(locked, Ui.lp(dp(6)))
 
-        if (pinMode) buildPin(root) else {
-            root.addView(Style.button(this, t.unlock, primary = true) { systemAuth() }, Ui.lp(dp(40)))
+        if (pinMode) {
+            buildPin(root)
+            root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+            root.addView(Style.textButton(this, t.cancel) { goHome() }, Ui.lp(dp(10)))
+            return
         }
-        root.addView(Style.textButton(this, t.cancel) { goHome() }, Ui.lp(dp(10)))
-        Ui.animateIn(root)
+
+        root.addView(View(this), LinearLayout.LayoutParams(1, 0, 2f))
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            visibility = View.INVISIBLE
+        }
+        val again = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(12), dp(24), dp(8))
+            isClickable = true
+            isFocusable = true
+            contentDescription = t.unlock
+            setOnClickListener { systemAuth() }
+            Style.pressEffect(this)
+        }
+        val finger = AppLock.biometricReady(this) == true
+        again.addView(Style.icon(this, if (finger) R.drawable.ic_fingerprint else R.drawable.ic_lock_big, Style.BLUE),
+            LinearLayout.LayoutParams(dp(52), dp(52)))
+        again.addView(Style.label(this, t.unlock, 17f, Style.BLUE), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(10) })
+        box.addView(again)
+        box.addView(Style.textButton(this, t.cancel) { goHome() }.apply { setTextColor(Style.SUB) })
+        root.addView(box, Ui.lp(dp(16)))
+        retry = box
+        // Falls die Abfrage des Handys gar nicht erscheint, trotzdem einen Knopf anbieten
+        handler.postDelayed({ if (!done && !inSystemAuth) showRetry(true) }, 1500L)
     }
 
     private fun buildPin(root: LinearLayout) {
@@ -157,7 +217,7 @@ class LockActivity : Activity() {
             }
         }
         pad.title.text = t.enterPin
-        root.addView(pad, Ui.lp(dp(26)))
+        root.addView(pad, Ui.lp(dp(22)))
     }
 
     private fun lockoutLeft(): Long = lockoutUntil - SystemClock.elapsedRealtime()
@@ -172,11 +232,11 @@ class LockActivity : Activity() {
             return
         }
         inSystemAuth = true
+        showRetry(false)
         try {
             if (Build.VERSION.SDK_INT >= 29) {
                 val b = BiometricPrompt.Builder(this)
                     .setTitle(appLabel())
-                    .setSubtitle(t.lockedApp)
                 if (Build.VERSION.SDK_INT >= 30) {
                     b.setAllowedAuthenticators(
                         BiometricManager.Authenticators.BIOMETRIC_WEAK or
@@ -194,18 +254,17 @@ class LockActivity : Activity() {
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        if (done) return
                         inSystemAuth = false
+                        showRetry(true)
                         if (errorCode != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED) {
                             AppLock.lastError = "BiometricPrompt $errorCode: ${errString ?: ""}"
                         }
-                        if (done) return
                         if (stopped && !userLeft) {
                             coveredByApp()
                         } else if (stopped) {
                             // Während der Abfrage Home gedrückt
-                            done = true
-                            AppLock.authFinish()
-                            finish()
+                            leave()
                         } else if (errorCode != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED) {
                             // Abfrage ließ sich nicht starten -> normale Code-Abfrage des Handys
                             fallbackConfirm(km)
@@ -228,10 +287,12 @@ class LockActivity : Activity() {
         triedFallback = true
         try {
             inSystemAuth = true
+            showRetry(false)
             legacyConfirm(km)
         } catch (e: Exception) {
             inSystemAuth = false
             AppLock.lastError = "Confirm: " + e.javaClass.simpleName + " " + (e.message ?: "")
+            showRetry(true)
             Ui.showBanner(frame, t.noSecureLock)
         }
     }
@@ -248,15 +309,22 @@ class LockActivity : Activity() {
             inSystemAuth = false
             success()
         } else {
-            startActivityForResult(i, REQ_CONFIRM)
+            confirming = true
+            try {
+                startActivityForResult(i, REQ_CONFIRM)
+            } catch (e: Exception) {
+                confirming = false
+                throw e
+            }
         }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_CONFIRM) {
+            confirming = false
             inSystemAuth = false
-            if (resultCode == RESULT_OK) success()
+            if (resultCode == RESULT_OK) success() else showRetry(true)
         }
     }
 
@@ -272,8 +340,7 @@ class LockActivity : Activity() {
             AppLock.markUnlocked(this, pkg)
         }
         AppLock.authFinish()
-        finish()
-        noAnimation()
+        close()
     }
 
     private fun goHome() {
@@ -287,8 +354,7 @@ class LockActivity : Activity() {
             )
         } catch (_: Exception) {
         }
-        finish()
-        noAnimation()
+        close()
     }
 
     @Suppress("DEPRECATION")
@@ -307,9 +373,7 @@ class LockActivity : Activity() {
         if (inSystemAuth || isFinishing || done) return
         if (userLeft) {
             // Home gedrückt: Sperrbildschirm schließen (die App bleibt gesperrt)
-            done = true
-            AppLock.authFinish()
-            finish()
+            leave()
         } else {
             // Die App hat sich darübergeschoben (z. B. nach dem Ladebildschirm)
             coveredByApp()

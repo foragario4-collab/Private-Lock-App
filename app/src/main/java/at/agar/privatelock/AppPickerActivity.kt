@@ -36,6 +36,7 @@ class AppPickerActivity : Activity() {
         val s = Ui.screen(this, t.chooseApps, onBack = { finish() })
         frame = s.frame
         val root = s.root
+        root.isFocusableInTouchMode = true // Suchfeld nicht von selbst aktivieren
         root.addView(Style.label(this, t.chooseAppsSub, 15f, Style.SUB).apply {
             setLineSpacing(0f, 1.1f)
             setPaddingRelative(dp(4), 0, dp(4), 0)

@@ -61,55 +61,21 @@ class Shots {
         save(m.window.decorView, "main-$tag")
     }
 
-    @Test @Config(qualifiers = "w393dp-h1500dp-xhdpi") fun tall() = set("de", "de")
-    @Test @Config(qualifiers = "w393dp-h1500dp-night-xhdpi") fun tallDark() = set("de", "dark")
-    @Test @Config(qualifiers = "w393dp-h1500dp-xhdpi") fun tallAr() = set("ar", "ar")
-    @Test @Config(qualifiers = "w360dp-h1500dp-xhdpi") fun tallVi() = set("ru", "ru")
-
-    @Test @Config(qualifiers = "w393dp-h800dp-xhdpi") fun picker() {
+    private fun lock(tag: String) {
         prep("de")
-        val pm = shadowOf(ctx.packageManager)
-        for (n in listOf("Banking", "Fotos", "Mail", "Signal", "Einstellungen")) {
-            val c = android.content.ComponentName("x." + n.lowercase(), "x.Main")
-            pm.addActivityIfNotPresent(c)
-            pm.addIntentFilterForActivity(c, android.content.IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
-        }
-        AppLock.setSelected(ctx, "x.mail", true)
-        val a = open(AppPickerActivity::class.java)
-        Thread.sleep(1500); idle()
-        save(a.window.decorView, "picker")
-        val v = android.widget.ImageView(a).apply { setImageDrawable(a.getDrawable(R.mipmap.ic_launcher)); layout(0, 0, 400, 400) }
-        v.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY)); v.layout(0, 0, 400, 400)
-        save(v, "icon")
-    }
-
-    private fun small(tag: String) {
-        prep("de")
-        Prefs.setActive(ctx, true)
-        val m = open(MainActivity::class.java)
-        Ui.showBanner(m.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as android.widget.FrameLayout, L.of(ctx).testRunning)
-        idle(400)
-        scrollOf(m.window.decorView)!!.scrollTo(0, 60)
-        idle(200)
-        save(m.window.decorView, "active-$tag")
-        val s = open(SettingsActivity::class.java)
-        scrollOf(s.window.decorView)!!.scrollTo(0, 500)
-        idle(400)
-        save(s.window.decorView, "scrolled-$tag")
-        var p: View = find(s.window.decorView, L.of(ctx).languageTitle)!!
-        while (!p.isClickable) p = p.parent as View
-        p.performClick(); idle()
-        save(ShadowDialog.getLatestDialog().window!!.decorView, "sheet-$tag")
-        val l = open(AppLockActivity::class.java)
-        LockSetup.ensure(l, {}); idle()
-        save(ShadowDialog.getLatestDialog().window!!.decorView, "alert-$tag")
-        Dialogs.alert(l, L.of(ctx).secUpdates, "Version 3.1 ist verfügbar", listOf(Dialogs.Btn(L.of(ctx).updateInstall, true), Dialogs.Btn(L.of(ctx).cancel))); idle()
-        save(ShadowDialog.getLatestDialog().window!!.decorView, "alert2-$tag")
-        LockSetup.askPin(l, {}); idle()
-        save(ShadowDialog.getLatestDialog().window!!.decorView, "pin-$tag")
+        shadowOf(ctx.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).setIsDeviceSecure(true)
+        val i = Intent().putExtra(LockActivity.EXTRA_PKG, ctx.packageName)
+        val c = Robolectric.buildActivity(LockActivity::class.java, i).setup()
+        val a = c.get(); idle(50)
+        save(a.window.decorView, "locka-$tag")
+        a.showRetry(true); idle()
+        save(a.window.decorView, "lockb-$tag")
+        c.userLeaving(); c.pause()
+        check(a.isFinishing) { "Sperrbildschirm bleibt offen" }
         AppLock.setPin(ctx, "1234"); AppLock.setMethod(ctx, AppLock.METHOD_PIN)
-        save(open(LockActivity::class.java, Intent().putExtra(LockActivity.EXTRA_PKG, ctx.packageName)).window.decorView, "lock-$tag")
+        save(open(LockActivity::class.java, i).window.decorView, "lockpin-$tag")
     }
-    @Test @Config(qualifiers = "w393dp-h800dp-xhdpi") fun smallLight() = small("de")
-    @Test @Config(qualifiers = "w393dp-h800dp-night-xhdpi") fun smallDark() = small("dark")
+    @Test @Config(qualifiers = "w411dp-h900dp-xhdpi") fun l() = lock("de")
+    @Test @Config(qualifiers = "w411dp-h900dp-night-xhdpi") fun d() = lock("dark")
+    @Test @Config(qualifiers = "w360dp-h600dp-xhdpi") fun k() = lock("klein")
 }

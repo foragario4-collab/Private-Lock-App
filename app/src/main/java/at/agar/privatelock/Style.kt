@@ -193,6 +193,8 @@ object Style {
         glass?.setBounds(0, 0, ctx.dp(18), ctx.dp(18))
         setCompoundDrawablesRelative(glass, null, null, null)
         compoundDrawablePadding = ctx.dp(8)
+        // Platzhalter beim Tippen ausblenden, damit der Cursor nie durch ihn hindurchläuft
+        setOnFocusChangeListener { _, has -> hint = if (has) null else hintText }
     }
 }
 
