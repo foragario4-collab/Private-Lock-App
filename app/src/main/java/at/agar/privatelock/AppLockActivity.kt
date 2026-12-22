@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 
@@ -190,7 +191,8 @@ class AppLockActivity : Activity() {
 
     private fun missingRow(title: String, sub: String, onClick: () -> Unit) =
         Ui.navRow(this, title, sub, null, onClick = onClick).apply {
-            setPaddingRelative(dp(58), paddingTop, paddingEnd, paddingBottom)
+            // gleich eingerückt wie die Überschrift mit Symbol
+            addView(View(context), 0, LinearLayout.LayoutParams(dp(42), 1))
         }
 
     /** Erst eine Sperrmethode festlegen (falls noch keine da ist), dann einschalten */
