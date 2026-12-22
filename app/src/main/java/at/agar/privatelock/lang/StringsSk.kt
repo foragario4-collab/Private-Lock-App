@@ -154,5 +154,7 @@ internal val STR_SK = Strings(
     diagService = "Strážca (dostupnosť) beží",
     diagScreenLock = "Zámka obrazovky telefónu",
     diagBiometric = "Odtlačok prsta nastavený",
+    protFull = "Úplná ochrana",
+    protOpen = "Neúplná ochrana",
     testOk = "Test úspešný – zámok funguje"
 )

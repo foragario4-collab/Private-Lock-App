@@ -154,5 +154,7 @@ internal val STR_AR = Strings(
     diagService = "الحارس (إمكانية الوصول) يعمل",
     diagScreenLock = "قفل شاشة الهاتف",
     diagBiometric = "البصمة مُعدّة",
+    protFull = "الحماية كاملة",
+    protOpen = "الحماية غير كاملة",
     testOk = "نجح الاختبار – القفل يعمل"
 )

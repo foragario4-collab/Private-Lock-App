@@ -154,5 +154,7 @@ internal val STR_UR = Strings(
     diagService = "نگران (ایکسیسبیلٹی) چل رہا ہے",
     diagScreenLock = "فون کا اسکرین لاک",
     diagBiometric = "فنگر پرنٹ سیٹ ہے",
+    protFull = "مکمل حفاظت",
+    protOpen = "نامکمل حفاظت",
     testOk = "ٹیسٹ کامیاب – لاک کام کر رہا ہے"
 )

@@ -18,7 +18,12 @@ class LockTileService : TileService() {
         super.onClick()
         val turnOn = !Prefs.active(this)
         if (turnOn && !Admin.isActive(this)) {
-            openApp()
+            openApp(Intent(this, MainActivity::class.java))
+            return
+        }
+        // Ausschalten nur nach dem Entsperren
+        if (!turnOn && AppLock.guarded(this)) {
+            openApp(MainActivity.turnOffIntent(this))
             return
         }
         Prefs.setActive(this, turnOn)
@@ -36,11 +41,13 @@ class LockTileService : TileService() {
     }
 
     @Suppress("DEPRECATION")
-    private fun openApp() {
-        val i = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    private fun openApp(i: Intent) {
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             if (Build.VERSION.SDK_INT >= 34) {
-                startActivityAndCollapse(PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE))
+                startActivityAndCollapse(PendingIntent.getActivity(
+                    this, 10, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                ))
             } else {
                 startActivityAndCollapse(i)
             }

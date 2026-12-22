@@ -154,5 +154,7 @@ internal val STR_SW = Strings(
     diagService = "Mlinzi (ufikivu) anafanya kazi",
     diagScreenLock = "Kufuli ya skrini ya simu",
     diagBiometric = "Alama ya kidole imewekwa",
+    protFull = "Ulinzi kamili",
+    protOpen = "Ulinzi haujakamilika",
     testOk = "Jaribio limefaulu – kufuli inafanya kazi"
 )

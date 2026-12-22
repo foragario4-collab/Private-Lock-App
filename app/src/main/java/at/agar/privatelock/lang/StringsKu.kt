@@ -154,5 +154,7 @@ internal val STR_KU = Strings(
     diagService = "Parêzvan (gihîştinbarî) dixebite",
     diagScreenLock = "Kilîta ekrana telefonê",
     diagBiometric = "Şopa tiliyê hatiye danîn",
+    protFull = "Parastin temam e",
+    protOpen = "Parastin ne temam e",
     testOk = "Ceribandin serkeftî – kilît dixebite"
 )

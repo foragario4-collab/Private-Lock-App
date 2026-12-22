@@ -154,5 +154,7 @@ internal val STR_PL = Strings(
     diagService = "Strażnik (ułatwienia dostępu) działa",
     diagScreenLock = "Blokada ekranu telefonu",
     diagBiometric = "Odcisk palca ustawiony",
+    protFull = "Pełna ochrona",
+    protOpen = "Niepełna ochrona",
     testOk = "Test udany – blokada działa"
 )

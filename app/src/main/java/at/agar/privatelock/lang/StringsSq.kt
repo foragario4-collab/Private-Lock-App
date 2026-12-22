@@ -154,5 +154,7 @@ internal val STR_SQ = Strings(
     diagService = "Roja (qasshmëria) punon",
     diagScreenLock = "Kyçja e ekranit të telefonit",
     diagBiometric = "Gjurma e gishtit e vendosur",
+    protFull = "Mbrojtje e plotë",
+    protOpen = "Mbrojtje e paplotë",
     testOk = "Testi doli me sukses – kyçja funksionon"
 )

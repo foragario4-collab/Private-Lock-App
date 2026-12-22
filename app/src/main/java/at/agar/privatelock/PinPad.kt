@@ -67,7 +67,7 @@ class PinPad(ctx: Context, var autoLength: Int, private val onSubmit: (String) -
 
     private fun key(ctx: Context, k: String): View {
         val v: View = when (k) {
-            "✓" -> Style.icon(ctx, R.drawable.ic_check, Style.BLUE)
+            "✓" -> Style.icon(ctx, R.drawable.ic_check, Style.TEXT)
             "⌫" -> Style.icon(ctx, R.drawable.ic_backspace, Style.TEXT)
             else -> Style.label(ctx, k, 30f).apply {
                 gravity = Gravity.CENTER

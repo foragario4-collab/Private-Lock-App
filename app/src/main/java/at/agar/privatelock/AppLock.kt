@@ -72,7 +72,10 @@ object AppLock {
     fun method(ctx: Context): String = p(ctx).getString("al_method", METHOD_SYSTEM)?.takeIf { it in METHODS } ?: METHOD_SYSTEM
     fun setMethod(ctx: Context, v: String) = p(ctx).edit().putString("al_method", v).apply()
 
-    fun protectSelf(ctx: Context): Boolean = p(ctx).getBoolean("al_self", false)
+    fun protectSelf(ctx: Context): Boolean = p(ctx).getBoolean("al_self", true)
+    /** Muss man sich ausweisen, bevor der Schutz ausgeschaltet werden darf? */
+    fun guarded(ctx: Context): Boolean = protectSelf(ctx) && canAuthenticate(ctx)
+
     fun setProtectSelf(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("al_self", v).apply()
 
     private fun lockedNow(ctx: Context): Set<String> = HashSet(p(ctx).getStringSet("al_locked", null) ?: emptySet())
@@ -267,7 +270,11 @@ object AppLock {
 
     /** In jeder Seite von Private Lock aufrufen: verlangt die Entsperrung, wenn die App selbst geschützt ist */
     fun gateSelf(a: android.app.Activity): Boolean {
-        if (!protectSelf(a) || selfUnlocked || !canAuthenticate(a)) return false
+        val gate = guarded(a) && !selfUnlocked
+        // Inhalt erst nach dem Entsperren zeigen
+        a.findViewById<android.view.View>(android.R.id.content)?.visibility =
+            if (gate) android.view.View.INVISIBLE else android.view.View.VISIBLE
+        if (!gate) return false
         showLock(a, a.packageName)
         return true
     }

@@ -154,5 +154,7 @@ internal val STR_CE = Strings(
     diagService = "Ларвархо (аьтто балар) болх беш ву",
     diagScreenLock = "Телефонан экран дӀакъовлар",
     diagBiometric = "ПӀелган лар хӀоттийна",
+    protFull = "Лардар дуьззина ду",
+    protOpen = "Лардар дуьззина дац",
     testOk = "Зер кхиамца – дӀакъовлар болх беш ду"
 )

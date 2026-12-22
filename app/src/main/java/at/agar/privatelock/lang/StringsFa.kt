@@ -154,5 +154,7 @@ internal val STR_FA = Strings(
     diagService = "نگهبان (دسترس‌پذیری) فعال است",
     diagScreenLock = "قفل صفحه گوشی",
     diagBiometric = "اثر انگشت تنظیم شده",
+    protFull = "محافظت کامل",
+    protOpen = "محافظت ناقص",
     testOk = "آزمایش موفق بود – قفل کار می‌کند"
 )

@@ -157,6 +157,8 @@ class Strings(
     val diagService: String,
     val diagScreenLock: String,
     val diagBiometric: String,
+    val protFull: String,
+    val protOpen: String,
     val testOk: String
 )
 

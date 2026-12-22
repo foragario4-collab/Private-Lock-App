@@ -154,5 +154,7 @@ internal val STR_JA = Strings(
     diagService = "見張り（ユーザー補助）動作中",
     diagScreenLock = "スマホの画面ロック",
     diagBiometric = "指紋を設定済み",
+    protFull = "保護は万全です",
+    protOpen = "保護が不完全です",
     testOk = "テスト成功 – ロックは正常に動作しています"
 )

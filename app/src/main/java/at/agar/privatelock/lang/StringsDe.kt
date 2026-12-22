@@ -154,5 +154,7 @@ internal val STR_DE = Strings(
     diagService = "Wächter (Bedienungshilfe) läuft",
     diagScreenLock = "Displaysperre am Handy",
     diagBiometric = "Fingerabdruck eingerichtet",
+    protFull = "Schutz vollständig",
+    protOpen = "Schutz unvollständig",
     testOk = "Test erfolgreich – die Sperre funktioniert"
 )

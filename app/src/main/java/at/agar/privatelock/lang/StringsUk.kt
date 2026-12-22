@@ -154,5 +154,7 @@ internal val STR_UK = Strings(
     diagService = "Сторож (спец. можливості) працює",
     diagScreenLock = "Блокування екрана телефона",
     diagBiometric = "Відбиток налаштовано",
+    protFull = "Повний захист",
+    protOpen = "Неповний захист",
     testOk = "Перевірку пройдено – блокування працює"
 )

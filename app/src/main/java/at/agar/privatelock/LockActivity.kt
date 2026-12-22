@@ -1,5 +1,6 @@
 package at.agar.privatelock
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Intent
@@ -18,6 +19,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import java.util.function.Consumer
 
 /** Sperrbildschirm für eine geschützte App */
 class LockActivity : Activity() {
@@ -44,6 +46,54 @@ class LockActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         AppLock.authBegin()
         setup(intent)
+        if (!done) startBlur()
+    }
+
+    // ---------------------------------------------------------------- Verschwommener Hintergrund
+
+    /** Entfernt den Lauscher für "Verwischen erlaubt?" wieder */
+    private var stopBlur: (() -> Unit)? = null
+    private var glass = false
+    private var veil = 255
+    private var veilAnim: ValueAnimator? = null
+
+    /**
+     * Die App dahinter bleibt stark verschwommen sichtbar. Kann das Handy gerade nicht verwischen
+     * (z. B. Energiesparmodus), bleibt der Hintergrund ganz deckend – es ist nie etwas scharf zu sehen.
+     */
+    private fun startBlur() {
+        if (Build.VERSION.SDK_INT < 31) return
+        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        window.attributes = window.attributes.apply { blurBehindRadius = dp(44) }
+        val listener = Consumer<Boolean> { on ->
+            glass = on
+            handler.removeCallbacks(fadeVeil)
+            veilAnim?.cancel()
+            setVeil(255)
+            // Erst aufblenden, wenn das Fenster steht und Android sicher verwischt
+            if (on) handler.postDelayed(fadeVeil, 160L)
+        }
+        windowManager.addCrossWindowBlurEnabledListener(mainExecutor, listener)
+        stopBlur = { windowManager.removeCrossWindowBlurEnabledListener(listener) }
+    }
+
+    private val fadeVeil = Runnable {
+        if (!glass || done) return@Runnable
+        veilAnim = ValueAnimator.ofInt(255, VEIL).apply {
+            duration = 220
+            addUpdateListener { setVeil(it.animatedValue as Int) }
+            start()
+        }
+    }
+
+    private fun setVeil(alpha: Int) {
+        veil = alpha
+        if (::frame.isInitialized) frame.setBackgroundColor((Style.GROUND and 0x00FFFFFF) or (alpha shl 24))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        frontFor = pkg
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -110,6 +160,7 @@ class LockActivity : Activity() {
      */
     override fun onPause() {
         super.onPause()
+        frontFor = null
         if (userLeft && !confirming && !done && !isFinishing) leave()
     }
 
@@ -144,6 +195,7 @@ class LockActivity : Activity() {
         Ui.edgeToEdge(this)
         val s = Ui.screen(this)
         frame = s.frame
+        setVeil(veil)
         val root = s.root
         root.gravity = Gravity.CENTER_HORIZONTAL
         val pinMode = AppLock.usesPin(this)
@@ -165,7 +217,7 @@ class LockActivity : Activity() {
         if (pinMode) {
             buildPin(root)
             root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-            root.addView(Style.textButton(this, t.cancel) { goHome() }, Ui.lp(dp(10)))
+            root.addView(Style.textButton(this, t.cancel) { goHome() }.apply { setTextColor(Style.TEXT) }, Ui.lp(dp(10)))
             return
         }
 
@@ -186,13 +238,13 @@ class LockActivity : Activity() {
             Style.pressEffect(this)
         }
         val finger = AppLock.biometricReady(this) == true
-        again.addView(Style.icon(this, if (finger) R.drawable.ic_fingerprint else R.drawable.ic_lock_big, Style.BLUE),
+        again.addView(Style.icon(this, if (finger) R.drawable.ic_fingerprint else R.drawable.ic_lock_big, Style.TEXT),
             LinearLayout.LayoutParams(dp(52), dp(52)))
-        again.addView(Style.label(this, t.unlock, 17f, Style.BLUE), LinearLayout.LayoutParams(
+        again.addView(Style.label(this, t.unlock, 17f, Style.TEXT, Style.Weight.MEDIUM), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(10) })
         box.addView(again)
-        box.addView(Style.textButton(this, t.cancel) { goHome() }.apply { setTextColor(Style.SUB) })
+        box.addView(Style.textButton(this, t.cancel) { goHome() }.apply { setTextColor(Style.TEXT) })
         root.addView(box, Ui.lp(dp(16)))
         retry = box
         // Falls die Abfrage des Handys gar nicht erscheint, trotzdem einen Knopf anbieten
@@ -217,6 +269,7 @@ class LockActivity : Activity() {
             }
         }
         pad.title.text = t.enterPin
+        pad.title.setTextColor(Style.TEXT)
         root.addView(pad, Ui.lp(dp(22)))
     }
 
@@ -382,6 +435,8 @@ class LockActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        veilAnim?.cancel()
+        stopBlur?.invoke()
         cancel?.cancel()
         if (!done) AppLock.authFinish()
         super.onDestroy()
@@ -402,6 +457,13 @@ class LockActivity : Activity() {
     }
 
     companion object {
+        /** App, über der der Sperrbildschirm gerade ganz vorne liegt */
+        @Volatile
+        var frontFor: String? = null
+
+        /** Deckkraft über dem verschwommenen Hintergrund (0–255) */
+        private const val VEIL = 178
+
         const val EXTRA_PKG = "pkg"
         const val EXTRA_TEST = "test"
         private const val REQ_CONFIRM = 31

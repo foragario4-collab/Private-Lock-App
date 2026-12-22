@@ -44,12 +44,15 @@ class MainActivity : Activity(), SensorEventListener {
     private var batchMax = 0f
     private var lastPush = 0L
 
+    private var turnOffAsked = false
+
     // ---------------------------------------------------------------- Aufbau
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         t = L.of(this)
         langAtCreate = L.code(this)
+        if (savedInstanceState == null) checkTurnOff(intent)
         LockService.createChannels(this)
         sm = getSystemService(SENSOR_SERVICE) as? SensorManager
         Ui.edgeToEdge(this)
@@ -132,6 +135,19 @@ class MainActivity : Activity(), SensorEventListener {
         Ui.animateIn(root)
     }
 
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        checkTurnOff(intent)
+    }
+
+    /** „Ausschalten“ aus Benachrichtigung oder Schnellmenü: immer erst entsperren lassen */
+    private fun checkTurnOff(i: Intent?) {
+        if (i?.action != ACTION_TURN_OFF) return
+        i.action = null
+        turnOffAsked = true
+        AppLock.selfUnlocked = false
+    }
+
     override fun onResume() {
         super.onResume()
         // Sprache in den Einstellungen geändert -> Bildschirm neu aufbauen
@@ -140,6 +156,10 @@ class MainActivity : Activity(), SensorEventListener {
             return
         }
         if (AppLock.gateSelf(this)) return
+        if (turnOffAsked) {
+            turnOffAsked = false
+            if (Prefs.active(this)) toggle()
+        }
         refreshAppLock()
         Updater.autoCheck(this) { rel -> showUpdate(rel) }
         sm?.let { m ->
@@ -254,10 +274,10 @@ class MainActivity : Activity(), SensorEventListener {
         appLockBox.removeAllViews()
         val card = Ui.card(this)
         val n = AppLock.selected(this).size
-        val acc = AppLockService.isEnabled(this)
+        val open = Protection.missing(this).isNotEmpty()
         card.addView(Ui.navRow(
-            this, t.secAppLock, String.format(t.appsCount, n.toString()),
-            if (acc || n == 0) null else t.allow, Style.BLUE,
+            this, t.secAppLock, String.format(t.appsCount, n.toString()) + if (open) " · " + t.protOpen else "",
+            null, Style.SUB,
             Style.tile(this, R.drawable.ic_stat_lock, Style.BLUE)
         ) { startActivity(Intent(this, AppLockActivity::class.java)) })
         if (n > 0) {
@@ -334,6 +354,12 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     companion object {
+        private const val ACTION_TURN_OFF = "at.agar.privatelock.TURN_OFF"
+
+        fun turnOffIntent(ctx: android.content.Context): Intent = Intent(ctx, MainActivity::class.java)
+            .setAction(ACTION_TURN_OFF)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
         private const val REQ_ADMIN_ACTIVATE = 10
         private const val REQ_ADMIN_ONLY = 11
         private const val REQ_NOTIFY = 12

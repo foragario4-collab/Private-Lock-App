@@ -154,5 +154,7 @@ internal val STR_ID = Strings(
     diagService = "Penjaga (aksesibilitas) berjalan",
     diagScreenLock = "Kunci layar ponsel",
     diagBiometric = "Sidik jari sudah diatur",
+    protFull = "Perlindungan lengkap",
+    protOpen = "Perlindungan belum lengkap",
     testOk = "Uji berhasil – kunci berfungsi"
 )

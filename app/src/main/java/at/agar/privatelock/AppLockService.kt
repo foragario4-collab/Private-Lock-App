@@ -60,6 +60,8 @@ class AppLockService : AccessibilityService() {
             current = pkg
             if (pkg != packageName) AppLock.selfUnlocked = false
         }
+        // Sperrbildschirm liegt schon über dieser App
+        if (LockActivity.frontFor == pkg) return
         // Eigene Seiten prüfen sich selbst (gateSelf)
         if (pkg != packageName && AppLock.needsLock(this, pkg)) AppLock.showLock(this, pkg)
     }

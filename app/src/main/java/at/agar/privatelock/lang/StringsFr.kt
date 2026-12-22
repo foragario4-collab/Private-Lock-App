@@ -154,5 +154,7 @@ internal val STR_FR = Strings(
     diagService = "Surveillance (accessibilité) active",
     diagScreenLock = "Verrouillage d’écran du téléphone",
     diagBiometric = "Empreinte configurée",
+    protFull = "Protection complète",
+    protOpen = "Protection incomplète",
     testOk = "Test réussi – le verrou fonctionne"
 )
