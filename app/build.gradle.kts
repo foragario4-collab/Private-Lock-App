@@ -11,8 +11,8 @@ android {
         applicationId = "at.agar.privatelock"
         minSdk = 26
         targetSdk = 34
-        versionCode = 17
-        versionName = "3.3"
+        versionCode = 18
+        versionName = "3.4"
     }
 
     // Fester Schlüssel, damit neue Versionen einfach drüber installiert werden können
