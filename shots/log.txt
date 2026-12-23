@@ -4,12 +4,12 @@ Daemon will be stopped at the end of the build
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
 > Task :app:checkKotlinGradlePluginConfigurationErrors
-> Task :app:checkDebugAarMetadata
 > Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
-> Task :app:packageDebugResources
 > Task :app:mergeDebugResources
+> Task :app:packageDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
@@ -23,12 +23,12 @@ Daemon will be stopped at the end of the build
 > Task :app:desugarDebugFileDependencies
 > Task :app:compressDebugAssets
 > Task :app:mergeDebugStartupProfile
-> Task :app:mergeDebugJniLibFolders
 > Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugJniLibFolders
 > Task :app:mergeDebugNativeLibs NO-SOURCE
-> Task :app:stripDebugDebugSymbols NO-SOURCE
 > Task :app:processDebugManifestForPackage
 > Task :app:mergeLibDexDebug
+> Task :app:stripDebugDebugSymbols NO-SOURCE
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
@@ -52,12 +52,13 @@ Daemon will be stopped at the end of the build
 > Task :app:assembleDebug
 
 > Task :app:compileDebugUnitTestKotlin
-w: file:///home/runner/work/Private-Lock-App/Private-Lock-App/app/src/test/java/at/agar/privatelock/Shots.kt:114:67 'obtain(Int): AccessibilityEvent!' is deprecated. Deprecated in Java
+w: file:///home/runner/work/Private-Lock-App/Private-Lock-App/app/src/test/java/at/agar/privatelock/Shots.kt:73:26 This declaration overrides deprecated member but not marked as deprecated itself. Please add @Deprecated annotation or suppress. See https://youtrack.jetbrains.com/issue/KT-47902 for details
+w: file:///home/runner/work/Private-Lock-App/Private-Lock-App/app/src/test/java/at/agar/privatelock/Shots.kt:125:67 'obtain(Int): AccessibilityEvent!' is deprecated. Deprecated in Java
 
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797958501836.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797990522317.json
 
-BUILD SUCCESSFUL in 1m
+BUILD SUCCESSFUL in 1m 6s
 43 actionable tasks: 43 executed
