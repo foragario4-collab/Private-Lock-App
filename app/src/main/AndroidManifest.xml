@@ -63,7 +63,6 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:taskAffinity="at.agar.privatelock.applock"
-            android:theme="@style/Theme.Lock"
             android:windowSoftInputMode="stateAlwaysHidden" />
 
         <!-- Bedienungshilfe: erkennt, welche App geöffnet wird -->

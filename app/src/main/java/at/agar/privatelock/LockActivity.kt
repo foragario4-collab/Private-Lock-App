@@ -1,9 +1,10 @@
 package at.agar.privatelock
 
-import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
@@ -19,7 +20,6 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import java.util.function.Consumer
 
 /** Sperrbildschirm für eine geschützte App */
 class LockActivity : Activity() {
@@ -46,49 +46,50 @@ class LockActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         AppLock.authBegin()
         setup(intent)
-        if (!done) startBlur()
     }
-
-    // ---------------------------------------------------------------- Verschwommener Hintergrund
-
-    /** Entfernt den Lauscher für "Verwischen erlaubt?" wieder */
-    private var stopBlur: (() -> Unit)? = null
-    private var glass = false
-    private var veil = 255
-    private var veilAnim: ValueAnimator? = null
 
     /**
-     * Die App dahinter bleibt stark verschwommen sichtbar. Kann das Handy gerade nicht verwischen
-     * (z. B. Energiesparmodus), bleibt der Hintergrund ganz deckend – es ist nie etwas scharf zu sehen.
+     * Weicher Hintergrund aus den Farben des App-Symbols. Bewusst nichts Durchsichtiges: Sonst läuft die
+     * gesperrte App dahinter sichtbar weiter und ist in der Übersicht scharf zu sehen.
      */
-    private fun startBlur() {
-        if (Build.VERSION.SDK_INT < 31) return
-        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-        window.attributes = window.attributes.apply { blurBehindRadius = dp(44) }
-        val listener = Consumer<Boolean> { on ->
-            glass = on
-            handler.removeCallbacks(fadeVeil)
-            veilAnim?.cancel()
-            setVeil(255)
-            // Erst aufblenden, wenn das Fenster steht und Android sicher verwischt
-            if (on) handler.postDelayed(fadeVeil, 160L)
+    private fun backdrop(): View {
+        val n = 48
+        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Style.GROUND)
+        appIcon()?.mutate()?.apply {
+            setBounds(-n / 4, -n / 4, n + n / 4, n + n / 4)
+            draw(c)
         }
-        windowManager.addCrossWindowBlurEnabledListener(mainExecutor, listener)
-        stopBlur = { windowManager.removeCrossWindowBlurEnabledListener(listener) }
-    }
-
-    private val fadeVeil = Runnable {
-        if (!glass || done) return@Runnable
-        veilAnim = ValueAnimator.ofInt(255, VEIL).apply {
-            duration = 220
-            addUpdateListener { setVeil(it.animatedValue as Int) }
-            start()
+        c.drawColor((Style.GROUND and 0x00FFFFFF) or (VEIL shl 24))
+        var px = IntArray(n * n)
+        bmp.getPixels(px, 0, n, 0, 0, n, n)
+        repeat(3) { px = blurRows(blurRows(px, n), n) }
+        bmp.setPixels(px, 0, n, 0, 0, n, n)
+        return ImageView(this).apply {
+            setImageBitmap(bmp)
+            scaleType = ImageView.ScaleType.FIT_XY
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
     }
 
-    private fun setVeil(alpha: Int) {
-        veil = alpha
-        if (::frame.isInitialized) frame.setBackgroundColor((Style.GROUND and 0x00FFFFFF) or (alpha shl 24))
+    /** Verwischt jede Zeile und dreht das Bild dabei; zweimal angewendet = waagrecht und senkrecht */
+    private fun blurRows(src: IntArray, n: Int): IntArray {
+        val out = IntArray(src.size)
+        val w = 2 * BLUR + 1
+        for (y in 0 until n) for (x in 0 until n) {
+            var r = 0
+            var g = 0
+            var b = 0
+            for (d in -BLUR..BLUR) {
+                val v = src[y * n + (x + d).coerceIn(0, n - 1)]
+                r += v shr 16 and 255
+                g += v shr 8 and 255
+                b += v and 255
+            }
+            out[x * n + y] = (255 shl 24) or (r / w shl 16) or (g / w shl 8) or (b / w)
+        }
+        return out
     }
 
     override fun onResume() {
@@ -195,7 +196,8 @@ class LockActivity : Activity() {
         Ui.edgeToEdge(this)
         val s = Ui.screen(this)
         frame = s.frame
-        setVeil(veil)
+        frame.addView(backdrop(), 0, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         val root = s.root
         root.gravity = Gravity.CENTER_HORIZONTAL
         val pinMode = AppLock.usesPin(this)
@@ -435,8 +437,6 @@ class LockActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        veilAnim?.cancel()
-        stopBlur?.invoke()
         cancel?.cancel()
         if (!done) AppLock.authFinish()
         super.onDestroy()
@@ -461,8 +461,9 @@ class LockActivity : Activity() {
         @Volatile
         var frontFor: String? = null
 
-        /** Deckkraft über dem verschwommenen Hintergrund (0–255) */
-        private const val VEIL = 178
+        /** Wie stark die Symbol-Farben abgeschwächt werden (0–255) und wie weit sie verlaufen */
+        private const val VEIL = 165
+        private const val BLUR = 9
 
         const val EXTRA_PKG = "pkg"
         const val EXTRA_TEST = "test"

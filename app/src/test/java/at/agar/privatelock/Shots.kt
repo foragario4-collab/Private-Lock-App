@@ -63,6 +63,17 @@ class Shots {
 
     private fun lock(tag: String) {
         prep("de")
+        shadowOf(ctx.packageManager).setApplicationIcon(ctx.packageName, object : android.graphics.drawable.Drawable() {
+            override fun draw(c: Canvas) {
+                val p = android.graphics.Paint(1).apply { shader = android.graphics.LinearGradient(0f, bounds.top.toFloat(), 0f, bounds.bottom.toFloat(), 0xFF3D9BFF.toInt(), 0xFFFF5E8A.toInt(), android.graphics.Shader.TileMode.CLAMP) }
+                c.drawOval(android.graphics.RectF(bounds), p)
+            }
+            override fun setAlpha(a: Int) {}
+            override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+            override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+            override fun getIntrinsicWidth() = 176
+            override fun getIntrinsicHeight() = 176
+        })
         shadowOf(ctx.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).setIsDeviceSecure(true)
         val i = Intent().putExtra(LockActivity.EXTRA_PKG, ctx.packageName)
         val c = Robolectric.buildActivity(LockActivity::class.java, i).setup()
